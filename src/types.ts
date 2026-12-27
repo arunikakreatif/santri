@@ -127,6 +127,44 @@ export interface BkuBulanData {
   saldoAkhirBulan: number;
 }
 
+// === FITUR DAFTAR PENERIMA (HONOR / INSENTIF / TRANSPORT) ===
+
+export type JenisDaftarPenerima = "Honorarium" | "Insentif" | "Bantuan Transport" | "Lainnya";
+
+export interface MasterPenerima {
+  id: string;
+  madinId: string;
+  nama: string;
+  jabatan?: string;
+}
+
+export interface DaftarPenerimaItem {
+  id: string;
+  nama: string;
+  jumlah: number;      // Nominal satuan per bulan / kali (Rp)
+  volume: number;      // Pengali (misal 6 bulan)
+  pphPersen?: number;  // Opsional potongan PPh 21 (%), default 0
+  diterimakan: number; // Total bersih diterima = round(jumlah * volume * (1 - pphPersen / 100))
+}
+
+export interface DaftarPenerimaDoc {
+  id: string;
+  madinId: string;
+  tahun: string;
+  sumberDana: string;
+  jenis: JenisDaftarPenerima;
+  judul: string;          // e.g. "DAFTAR PENERIMA HONOR USTADZ"
+  labelKolomNama: string; // e.g. "Nama Ustadz" atau "Nama Penerima"
+  periode: string;        // e.g. "BULAN JANUARI S/D DESEMBER"
+  tanggalDokumen: string; // YYYY-MM-DD
+  tanggalLunas: string;   // YYYY-MM-DD
+  tempatTtd: string;      // e.g. "Poncol"
+  items: DaftarPenerimaItem[];
+  totalDiterimakan: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export const KOMPONEN_DEFAULT_LIST = [
   "Pembayaran honorarium guru / ustadz / ustadzah",
   "Pembelian/pengadaan buku teks pelajaran",

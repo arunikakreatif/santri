@@ -251,6 +251,20 @@ function doGet(e) {
       }
       return createResponse({ success: true, data: list });
     }
+
+    if (action === 'get_daftar_penerima') {
+      var sheetDp = ss.getSheetByName('Daftar_Penerima');
+      var dataDp = sheetDp ? sheetDp.getDataRange().getValues() : [];
+      var listDp = [];
+      for (var i = 1; i < dataDp.length; i++) {
+        if (dataDp[i][0] && dataDp[i][7]) {
+          try {
+            listDp.push(JSON.parse(dataDp[i][7]));
+          } catch(e) {}
+        }
+      }
+      return createResponse({ success: true, data: listDp });
+    }
     
     return createResponse({ success: false, message: "Action doGet tidak dikenal: " + action });
   } catch(err) {
@@ -542,6 +556,56 @@ function doPost(e) {
       SpreadsheetApp.flush();
       return createResponse({ success: true, message: "Kwitansi belanja berhasil dihapus." });
     }
+
+    if (action === 'save_daftar_penerima') {
+      var dp = postData.data;
+      var sheetDp = ss.getSheetByName('Daftar_Penerima');
+      if (!sheetDp) {
+        sheetDp = ss.insertSheet('Daftar_Penerima');
+        sheetDp.appendRow(['ID', 'Madin_ID', 'Tahun', 'Sumber_Dana', 'Jenis', 'Judul', 'Total_Diterimakan', 'Data_JSON']);
+        sheetDp.getRange('A1:H1').setFontWeight('bold').setBackground('#e0f2fe');
+      }
+      var dataDp = sheetDp.getDataRange().getValues();
+      var dpRow = -1;
+      for (var i = 1; i < dataDp.length; i++) {
+        if (dataDp[i][0].toString() === dp.id.toString()) {
+          dpRow = i + 1;
+          break;
+        }
+      }
+      var dpRowData = [
+        dp.id,
+        dp.madinId || '',
+        dp.tahun,
+        dp.sumberDana || '',
+        dp.jenis || '',
+        dp.judul || '',
+        Number(dp.totalDiterimakan) || 0,
+        JSON.stringify(dp)
+      ];
+      if (dpRow > 0) {
+        sheetDp.getRange(dpRow, 1, 1, 8).setValues([dpRowData]);
+      } else {
+        sheetDp.appendRow(dpRowData);
+      }
+      SpreadsheetApp.flush();
+      return createResponse({ success: true, message: "Daftar penerima berhasil disimpan." });
+    }
+
+    if (action === 'delete_daftar_penerima') {
+      var dpId = (postData.id || '').toString();
+      var sheetDp = ss.getSheetByName('Daftar_Penerima');
+      if (sheetDp) {
+        var dataDp = sheetDp.getDataRange().getValues();
+        for (var i = dataDp.length - 1; i >= 1; i--) {
+          if (dataDp[i][0].toString() === dpId) {
+            sheetDp.deleteRow(i + 1);
+          }
+        }
+      }
+      SpreadsheetApp.flush();
+      return createResponse({ success: true, message: "Daftar penerima berhasil dihapus." });
+    }
     
     return createResponse({ success: false, message: "Action doPost tidak dikenal: " + action });
   } catch(err) {
@@ -614,8 +678,18 @@ function initSheets(ss) {
     s6.appendRow(['ID_Kwitansi', 'Madin_ID', 'Tahun', 'No_Kwitansi', 'Tanggal', 'Pos_Komponen', 'Uraian_Item', 'Jumlah_Realisasi']);
     s6.getRange('A1:H1').setFontWeight('bold').setBackground('#fce7f3');
   }
+
+  // 7. Daftar_Penerima (Honorarium, Insentif, Bantuan Transport)
+  var s7 = ss.getSheetByName('Daftar_Penerima');
+  if (!s7) {
+    s7 = ss.insertSheet('Daftar_Penerima');
+  }
+  if (s7.getLastRow() === 0) {
+    s7.appendRow(['ID', 'Madin_ID', 'Tahun', 'Sumber_Dana', 'Jenis', 'Judul', 'Total_Diterimakan', 'Data_JSON']);
+    s7.getRange('A1:H1').setFontWeight('bold').setBackground('#e0f2fe');
+  }
   
-  // 7. Hapus sheet kosong bawaan (Sheet1 / Lembar1) jika sudah ada sheet lain
+  // 8. Hapus sheet kosong bawaan (Sheet1 / Lembar1) jika sudah ada sheet lain
   var defaultNames = ['Sheet1', 'Sheet 1', 'Lembar1', 'Lembar 1'];
   defaultNames.forEach(function(name) {
     var defSheet = ss.getSheetByName(name);
@@ -689,6 +763,14 @@ export const SHEET_STRUCTURE_DOC = [
     columns: ["ID_Kwitansi", "Madin_ID", "Tahun", "No_Kwitansi", "Tanggal", "Pos_Komponen", "Uraian_Item", "Jumlah_Realisasi"],
     example: [
       { key: "01/DAU/2025", val: "Honorarium guru | Honorarium 6 Ustadz | Rp 10.800.000" }
+    ]
+  },
+  {
+    sheetName: "Daftar_Penerima",
+    description: "Dokumen daftar penerima Honorarium, Insentif, dan Bantuan Transport lengkap dengan tanda tangan zig-zag.",
+    columns: ["ID", "Madin_ID", "Tahun", "Sumber_Dana", "Jenis", "Judul", "Total_Diterimakan", "Data_JSON"],
+    example: [
+      { key: "2026", val: "Honorarium | DAFTAR PENERIMA HONOR USTADZ | Rp 5.400.000" }
     ]
   }
 ];

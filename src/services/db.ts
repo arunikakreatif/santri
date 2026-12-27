@@ -12,7 +12,9 @@ import {
   BkpRow,
   BkuBulanData,
   BkuItem,
-  RABItemWithBudget
+  RABItemWithBudget,
+  MasterPenerima,
+  DaftarPenerimaDoc
 } from "../types";
 
 // Generates unique IDs
@@ -1138,6 +1140,133 @@ export const deleteKwitansi = async (id: string): Promise<boolean> => {
     }
   }
 
+  return true;
+};
+
+// === MASTER PENERIMA & DAFTAR PENERIMA (HONOR / INSENTIF / TRANSPORT) ===
+
+export const getMasterPenerimaList = (madinId?: string): MasterPenerima[] => {
+  const targetMadinId = madinId || getActiveMadinId();
+  const raw = localStorage.getItem("master_penerima_list");
+  if (!raw) return [];
+  try {
+    const list: MasterPenerima[] = JSON.parse(raw);
+    return list.filter(item => (item.madinId || "madin-baiturrohman") === targetMadinId);
+  } catch {
+    return [];
+  }
+};
+
+export const saveMasterPenerima = (item: MasterPenerima): MasterPenerima => {
+  const targetMadinId = item.madinId || getActiveMadinId();
+  const raw = localStorage.getItem("master_penerima_list");
+  const list: MasterPenerima[] = raw ? JSON.parse(raw) : [];
+  const saved: MasterPenerima = {
+    ...item,
+    id: item.id || `mp-${generateId()}`,
+    madinId: targetMadinId,
+    nama: item.nama.trim(),
+    jabatan: (item.jabatan || "").trim()
+  };
+  const idx = list.findIndex(x => x.id === saved.id);
+  if (idx >= 0) {
+    list[idx] = saved;
+  } else {
+    list.push(saved);
+  }
+  localStorage.setItem("master_penerima_list", JSON.stringify(list));
+  return saved;
+};
+
+export const deleteMasterPenerima = (id: string): boolean => {
+  const raw = localStorage.getItem("master_penerima_list");
+  if (!raw) return false;
+  try {
+    const list: MasterPenerima[] = JSON.parse(raw);
+    const filtered = list.filter(x => x.id !== id);
+    localStorage.setItem("master_penerima_list", JSON.stringify(filtered));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const getDaftarPenerimaList = (
+  madinId?: string,
+  tahun?: string,
+  sumberDana?: string
+): DaftarPenerimaDoc[] => {
+  const targetMadinId = madinId || getActiveMadinId();
+  const raw = localStorage.getItem("daftar_penerima_list");
+  if (!raw) return [];
+  try {
+    let list: DaftarPenerimaDoc[] = JSON.parse(raw);
+    list = list.filter(doc => (doc.madinId || "madin-baiturrohman") === targetMadinId);
+    if (tahun) {
+      list = list.filter(doc => doc.tahun === tahun);
+    }
+    if (sumberDana && sumberDana.trim()) {
+      list = list.filter(doc => matchesSumberDana(doc.sumberDana, sumberDana));
+    }
+    return list.sort((a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime());
+  } catch {
+    return [];
+  }
+};
+
+export const saveDaftarPenerima = async (doc: DaftarPenerimaDoc): Promise<boolean> => {
+  const targetMadinId = doc.madinId || getActiveMadinId();
+  const raw = localStorage.getItem("daftar_penerima_list");
+  const list: DaftarPenerimaDoc[] = raw ? JSON.parse(raw) : [];
+  const nowIso = new Date().toISOString();
+  const totalDiterimakan = (doc.items || []).reduce((sum, it) => sum + (Number(it.diterimakan) || 0), 0);
+  const toSave: DaftarPenerimaDoc = {
+    ...doc,
+    id: doc.id || `dp-${generateId()}`,
+    madinId: targetMadinId,
+    totalDiterimakan,
+    createdAt: doc.createdAt || nowIso,
+    updatedAt: nowIso
+  };
+  const idx = list.findIndex(x => x.id === toSave.id);
+  if (idx >= 0) {
+    list[idx] = toSave;
+  } else {
+    list.push(toSave);
+  }
+  localStorage.setItem("daftar_penerima_list", JSON.stringify(list));
+
+  if (isSheetsConnected()) {
+    try {
+      await postToAppsScript({
+        action: "save_daftar_penerima",
+        data: toSave
+      });
+    } catch (e: any) {
+      console.warn("Sinkronisasi daftar penerima ke Google Sheets tertunda:", e?.message || e);
+    }
+  }
+  return true;
+};
+
+export const deleteDaftarPenerima = async (id: string): Promise<boolean> => {
+  const raw = localStorage.getItem("daftar_penerima_list");
+  if (!raw) return false;
+  let list: DaftarPenerimaDoc[] = JSON.parse(raw);
+  const targetId = String(id).trim();
+  list = list.filter(x => String(x.id).trim() !== targetId);
+  localStorage.setItem("daftar_penerima_list", JSON.stringify(list));
+
+  if (isSheetsConnected()) {
+    try {
+      await postToAppsScript({
+        action: "delete_daftar_penerima",
+        id: targetId
+      });
+    } catch (e: any) {
+      console.warn("Sinkronisasi hapus daftar penerima ke Google Sheets tertunda:", e?.message || e);
+    }
+  }
   return true;
 };
 

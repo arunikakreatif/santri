@@ -14,7 +14,8 @@ import {
   Calendar,
   Building2,
   AlertCircle,
-  FileText
+  FileText,
+  Users
 } from "lucide-react";
 import { 
   ProfilLembaga, 
@@ -26,6 +27,7 @@ import {
 import { 
   getPenerimaanDanaList, 
   getKwitansiList, 
+  getDaftarPenerimaList,
   calculateBkpRows,
   getRabItemsWithBudget,
   normalizeSumberDana,
@@ -34,6 +36,7 @@ import {
 
 import PenerimaanDanaTab from "./PenerimaanDanaTab";
 import KwitansiTab from "./KwitansiTab";
+import DaftarPenerimaTab from "./DaftarPenerimaTab";
 import BkpTab from "./BkpTab";
 import BkuTab from "./BkuTab";
 import LppTab from "./LppTab";
@@ -111,14 +114,17 @@ export default function MenuBelanjaView({
   // Belanja Datasets for active Madin, Tahun, and Sumber Dana (if multiple RABs in same year)
   const [penerimaanList, setPenerimaanList] = useState<PenerimaanDana[]>([]);
   const [kwitansiList, setKwitansiList] = useState<Kwitansi[]>([]);
+  const [daftarPenerimaCount, setDaftarPenerimaCount] = useState<number>(0);
   const [refreshKey, setRefreshKey] = useState<number>(0);
 
   // Load Belanja Data
   const loadBelanjaData = () => {
     const pList = getPenerimaanDanaList(profil.id);
     const kList = getKwitansiList(profil.id, selectedTahun, effectiveSumberDana);
+    const dpList = getDaftarPenerimaList(profil.id, selectedTahun, effectiveSumberDana);
     setPenerimaanList(pList);
     setKwitansiList(kList);
+    setDaftarPenerimaCount(dpList.length);
   };
 
   useEffect(() => {
@@ -156,6 +162,7 @@ export default function MenuBelanjaView({
   const subTabs = [
     { id: "penerimaan", label: "Penerimaan Dana Hibah", icon: Coins, count: currentYearPenerimaan ? 1 : 0 },
     { id: "kwitansi", label: "Kwitansi Belanja", icon: Receipt, count: kwitansiList.length },
+    { id: "daftar_penerima", label: "Daftar Penerima", icon: Users, count: daftarPenerimaCount },
     { id: "bkp", label: "Buku Kas Pembantu", icon: FileSpreadsheet },
     { id: "bku", label: "Buku Kas Umum", icon: Wallet },
     { id: "lpp", label: "Laporan Pelaksanaan (LPP)", icon: FileText, count: activeRab?.komponenList?.reduce((acc, c) => acc + (c.items ? c.items.length : 0), 0) || 0 },
@@ -304,6 +311,16 @@ export default function MenuBelanjaView({
             activeRab={activeRab}
             selectedTahun={selectedTahun}
             onRefresh={handleRefresh}
+          />
+        )}
+
+        {activeSubTab === "daftar_penerima" && (
+          <DaftarPenerimaTab
+            profil={profil}
+            tahun={selectedTahun}
+            sumberDana={activeRab?.sumberDana || profil.sumberDanaOptions?.[0] || "DAU"}
+            filterSumberDana={effectiveSumberDana}
+            onCountChange={setDaftarPenerimaCount}
           />
         )}
 
