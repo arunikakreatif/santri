@@ -203,15 +203,15 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
 
         rowsHtml += `
           <tr>
-            <td style="border: 1px solid #000000; padding: 3px 5px; vertical-align: top; text-align: left; white-space: nowrap;">${penTgl}</td>
-            <td style="border: 1px solid #000000; padding: 3px 5px; vertical-align: top; text-align: left; line-height: 1.25;">${penUraian}</td>
-            <td style="border: 1px solid #000000; padding: 3px 5px; vertical-align: top; text-align: left; font-family: Arial, sans-serif;">${penBukti}</td>
-            <td style="border: 1px solid #000000; padding: 3px 5px; vertical-align: top; text-align: right; white-space: nowrap;">${penJml}</td>
+            <td style="border: 1px solid #000000; padding: 3px 3.5px; vertical-align: top; text-align: left; white-space: nowrap;">${penTgl}</td>
+            <td style="border: 1px solid #000000; padding: 3px 3.5px; vertical-align: top; text-align: left; line-height: 1.25; overflow-wrap: break-word; word-break: break-word;">${penUraian}</td>
+            <td style="border: 1px solid #000000; padding: 3px 3.5px; vertical-align: top; text-align: left; font-family: Arial, sans-serif; overflow-wrap: break-word; word-break: break-word;">${penBukti}</td>
+            <td style="border: 1px solid #000000; padding: 3px 3.5px; vertical-align: top; text-align: right; white-space: nowrap;">${penJml}</td>
 
-            <td style="border: 1px solid #000000; padding: 3px 5px; vertical-align: top; text-align: left; white-space: nowrap;">${pengTgl}</td>
-            <td style="border: 1px solid #000000; padding: 3px 5px; vertical-align: top; text-align: left; line-height: 1.25;">${pengUraian}</td>
-            <td style="border: 1px solid #000000; padding: 3px 5px; vertical-align: top; text-align: left; font-family: Arial, sans-serif;">${pengBukti}</td>
-            <td style="border: 1px solid #000000; padding: 3px 5px; vertical-align: top; text-align: right; white-space: nowrap;">${pengJml}</td>
+            <td style="border: 1px solid #000000; padding: 3px 3.5px; vertical-align: top; text-align: left; white-space: nowrap;">${pengTgl}</td>
+            <td style="border: 1px solid #000000; padding: 3px 3.5px; vertical-align: top; text-align: left; line-height: 1.25; overflow-wrap: break-word; word-break: break-word;">${pengUraian}</td>
+            <td style="border: 1px solid #000000; padding: 3px 3.5px; vertical-align: top; text-align: left; font-family: Arial, sans-serif; overflow-wrap: break-word; word-break: break-word;">${pengBukti}</td>
+            <td style="border: 1px solid #000000; padding: 3px 3.5px; vertical-align: top; text-align: right; white-space: nowrap;">${pengJml}</td>
           </tr>
         `;
       }
@@ -251,7 +251,7 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
   <title>Buku Kas Umum - Bulan ${namaBulanAktif} ${tahun}</title>
   <style>
     @page {
-      size: A4 landscape;
+      size: A4 portrait;
       margin: 0;
     }
 
@@ -264,8 +264,8 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
     html, body {
       margin: 0;
       padding: 0;
-      width: 297mm;
-      height: 210mm;
+      width: 210mm;
+      height: 297mm;
       background: #ffffff;
       color: #000000;
       font-family: Arial, Helvetica, sans-serif;
@@ -300,7 +300,7 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
       margin-bottom: 16px;
       border-radius: 8px;
       font-size: 13px;
-      width: 297mm;
+      width: 210mm;
       max-width: 100%;
     }
 
@@ -327,11 +327,11 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
     }
 
     .print-page-wrapper {
-      width: 297mm;
-      height: 210mm;
-      max-width: 297mm;
-      max-height: 210mm;
-      padding: 10mm 15mm 8mm 15mm;
+      width: 210mm;
+      height: 297mm;
+      max-width: 210mm;
+      max-height: 297mm;
+      padding: 12mm 10mm 12mm 10mm;
       position: relative;
       display: flex;
       flex-direction: column;
@@ -382,8 +382,9 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
 
     .bku-table {
       width: 100%;
+      table-layout: fixed;
       border-collapse: collapse;
-      font-size: 10.5px;
+      font-size: 9px;
       font-family: Arial, Helvetica, sans-serif;
       border: 1px solid #000000;
     }
@@ -398,37 +399,37 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
       font-weight: bold;
       text-align: center;
       vertical-align: middle;
-      padding: 4px 5px;
+      padding: 4px 3px;
       background: #f8fafc;
       line-height: 1.2;
     }
 
     .bku-table tbody td {
       vertical-align: top;
-      padding: 3px 5px;
+      padding: 3px 3.5px;
       line-height: 1.25;
     }
 
     .bku-table tfoot td {
       vertical-align: top;
-      padding: 3px 5px;
+      padding: 3.5px 4px;
       line-height: 1.25;
       font-weight: bold;
       border: 1px solid #000000;
     }
 
     .sig-section {
-      margin-top: 20px;
+      margin-top: 24px;
       display: flex;
       justify-content: space-between;
-      font-size: 11px;
-      padding: 0 40px;
+      font-size: 10.5px;
+      padding: 0 16px;
       font-family: Arial, Helvetica, sans-serif;
       line-height: 1.25;
     }
 
     .sig-box {
-      width: 280px;
+      width: 220px;
       text-align: center;
       display: flex;
       flex-direction: column;
@@ -451,8 +452,8 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
 
     .footer-printed-by {
       position: absolute;
-      bottom: 5mm;
-      left: 15mm;
+      bottom: 7mm;
+      left: 10mm;
       font-size: 9.5px;
       color: #64748b;
       margin: 0;
@@ -467,8 +468,8 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
       body {
         margin: 0 !important;
         padding: 0 !important;
-        width: 297mm !important;
-        height: 210mm !important;
+        width: 210mm !important;
+        height: 297mm !important;
         overflow: hidden !important;
       }
       .print-page-wrapper {
@@ -526,15 +527,15 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
             <th colspan="4" style="text-transform: uppercase; letter-spacing: 0.5px;">PENGELUARAN</th>
           </tr>
           <tr>
-            <th style="width: 80px;">Tanggal</th>
-            <th>Uraian</th>
-            <th style="width: 85px;">No. Bukti</th>
-            <th style="width: 105px;">Jumlah</th>
+            <th style="width: 9.5%;">Tanggal</th>
+            <th style="width: 17.5%;">Uraian</th>
+            <th style="width: 10%;">No. Bukti</th>
+            <th style="width: 13%;">Jumlah</th>
 
-            <th style="width: 80px;">Tanggal</th>
-            <th>Uraian</th>
-            <th style="width: 85px;">No. Bukti</th>
-            <th style="width: 105px;">Jumlah</th>
+            <th style="width: 9.5%;">Tanggal</th>
+            <th style="width: 17.5%;">Uraian</th>
+            <th style="width: 10%;">No. Bukti</th>
+            <th style="width: 13%;">Jumlah</th>
           </tr>
         </thead>
         <tbody>
@@ -543,11 +544,11 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
         <tfoot>
           <!-- Baris 1: Jumlah Penerimaan & Pengeluaran -->
           <tr style="font-weight: bold;">
-            <td colspan="3" style="text-align: right; padding: 4px 6px; font-weight: bold; border: 1px solid #000000;">Jumlah Penerimaan</td>
-            <td style="text-align: right; padding: 4px 6px; font-weight: bold; white-space: nowrap; border: 1px solid #000000;">Rp ${bkuData.totalPenerimaan.toLocaleString("id-ID")}</td>
+            <td colspan="3" style="text-align: right; padding: 3.5px 4px; font-weight: bold; border: 1px solid #000000;">Jumlah Penerimaan</td>
+            <td style="text-align: right; padding: 3.5px 4px; font-weight: bold; white-space: nowrap; border: 1px solid #000000;">Rp ${bkuData.totalPenerimaan.toLocaleString("id-ID")}</td>
 
-            <td colspan="3" style="text-align: right; padding: 4px 6px; font-weight: bold; border: 1px solid #000000;">Jumlah Pengeluaran</td>
-            <td style="text-align: right; padding: 4px 6px; font-weight: bold; white-space: nowrap; border: 1px solid #000000;">Rp ${bkuData.totalPengeluaran.toLocaleString("id-ID")}</td>
+            <td colspan="3" style="text-align: right; padding: 3.5px 4px; font-weight: bold; border: 1px solid #000000;">Jumlah Pengeluaran</td>
+            <td style="text-align: right; padding: 3.5px 4px; font-weight: bold; white-space: nowrap; border: 1px solid #000000;">Rp ${bkuData.totalPengeluaran.toLocaleString("id-ID")}</td>
           </tr>
 
           <!-- Baris 2: Saldo Akhir Bulan -->
@@ -555,17 +556,17 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
             <td colspan="3" style="border: 1px solid #000000;">&nbsp;</td>
             <td style="border: 1px solid #000000;">&nbsp;</td>
 
-            <td colspan="3" style="text-align: right; padding: 4px 6px; font-weight: bold; border: 1px solid #000000;">Saldo Akhir Bulan</td>
-            <td style="text-align: right; padding: 4px 6px; font-weight: bold; white-space: nowrap; border: 1px solid #000000;">${saldoAkhirFormatted}</td>
+            <td colspan="3" style="text-align: right; padding: 3.5px 4px; font-weight: bold; border: 1px solid #000000;">Saldo Akhir Bulan</td>
+            <td style="text-align: right; padding: 3.5px 4px; font-weight: bold; white-space: nowrap; border: 1px solid #000000;">${saldoAkhirFormatted}</td>
           </tr>
 
           <!-- Baris 3: Jumlah Penutupan -->
           <tr style="font-weight: bold;">
-            <td colspan="3" style="text-align: right; padding: 4px 6px; font-weight: bold; border: 1px solid #000000;">Jumlah Penutupan</td>
+            <td colspan="3" style="text-align: right; padding: 3.5px 4px; font-weight: bold; border: 1px solid #000000;">Jumlah Penutupan</td>
             <td style="border: 1px solid #000000;">&nbsp;</td>
 
-            <td colspan="3" style="text-align: right; padding: 4px 6px; font-weight: bold; border: 1px solid #000000;">Jumlah Penutupan</td>
-            <td style="text-align: right; padding: 4px 6px; font-weight: bold; white-space: nowrap; border: 1px solid #000000;">${penutupanRightFormatted}</td>
+            <td colspan="3" style="text-align: right; padding: 3.5px 4px; font-weight: bold; border: 1px solid #000000;">Jumlah Penutupan</td>
+            <td style="text-align: right; padding: 3.5px 4px; font-weight: bold; white-space: nowrap; border: 1px solid #000000;">${penutupanRightFormatted}</td>
           </tr>
         </tfoot>
       </table>
@@ -703,7 +704,7 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
           <button
             onClick={handlePrint}
             className="flex items-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer shrink-0 active:scale-95"
-            title="Buka jendela cetak resmi A4 Landscape atau pilih opsi 'Simpan sebagai PDF' di browser"
+            title="Buka jendela cetak resmi A4 Portrait (Tegak) atau pilih opsi 'Simpan sebagai PDF' di browser"
           >
             <Printer className="w-4 h-4" />
             Cetak BKU {NAMA_BULAN[selectedBulan - 1]}
@@ -762,20 +763,20 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
 
       </div>
 
-      {/* BKU Printable / Screen Preview (Sesuai Format Gambar Referensi Resmi A4 Landscape) */}
+      {/* BKU Printable / Screen Preview (A4 Portrait / Tegak) */}
       <div className="bg-slate-200/70 p-3 sm:p-6 md:p-8 rounded-2xl border border-slate-300/80 shadow-inner w-full overflow-x-auto flex justify-center">
         <div 
           ref={printRef}
           id="bku-official-document-sheet"
           className="print-page-wrapper bg-white text-black shadow-lg"
           style={{
-            width: "297mm",
-            minWidth: "297mm",
-            maxWidth: "297mm",
-            height: "210mm",
-            minHeight: "210mm",
-            maxHeight: "210mm",
-            padding: "10mm 15mm 8mm 15mm",
+            width: "210mm",
+            minWidth: "210mm",
+            maxWidth: "210mm",
+            height: "297mm",
+            minHeight: "297mm",
+            maxHeight: "297mm",
+            padding: "12mm 10mm 12mm 10mm",
             position: "relative",
             display: "flex",
             flexDirection: "column",
@@ -862,22 +863,22 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
               const penutupanRightFormatted = totalPenutupanPengeluaran === 0 ? "-" : `Rp ${totalPenutupanPengeluaran.toLocaleString("id-ID")}`;
 
               return (
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "10.5px", fontFamily: "Arial, Helvetica, sans-serif", border: "1px solid #000000" }}>
+                <table style={{ width: "100%", tableLayout: "fixed", borderCollapse: "collapse", fontSize: "9px", fontFamily: "Arial, Helvetica, sans-serif", border: "1px solid #000000" }}>
                   <thead>
                     <tr>
-                      <th colSpan={4} style={{ textAlign: "center", fontWeight: "bold", background: "#f8fafc", padding: "4px 5px", border: "1px solid #000000", lineHeight: 1.2 }}>PENERIMAAN</th>
-                      <th colSpan={4} style={{ textAlign: "center", fontWeight: "bold", background: "#f8fafc", padding: "4px 5px", border: "1px solid #000000", lineHeight: 1.2 }}>PENGELUARAN</th>
+                      <th colSpan={4} style={{ textAlign: "center", fontWeight: "bold", background: "#f8fafc", padding: "4px 3px", border: "1px solid #000000", lineHeight: 1.2 }}>PENERIMAAN</th>
+                      <th colSpan={4} style={{ textAlign: "center", fontWeight: "bold", background: "#f8fafc", padding: "4px 3px", border: "1px solid #000000", lineHeight: 1.2 }}>PENGELUARAN</th>
                     </tr>
                     <tr>
-                      <th style={{ width: "68px", fontWeight: "bold", textAlign: "center", verticalAlign: "middle", padding: "4px 5px", background: "#f8fafc", border: "1px solid #000000", lineHeight: 1.2 }}>Tanggal</th>
-                      <th style={{ fontWeight: "bold", textAlign: "center", verticalAlign: "middle", padding: "4px 5px", background: "#f8fafc", border: "1px solid #000000", lineHeight: 1.2 }}>Uraian</th>
-                      <th style={{ width: "85px", fontWeight: "bold", textAlign: "center", verticalAlign: "middle", padding: "4px 5px", background: "#f8fafc", border: "1px solid #000000", lineHeight: 1.2 }}>No. Bukti</th>
-                      <th style={{ width: "110px", fontWeight: "bold", textAlign: "right", verticalAlign: "middle", padding: "4px 5px", background: "#f8fafc", border: "1px solid #000000", lineHeight: 1.2 }}>Jumlah</th>
+                      <th style={{ width: "9.5%", fontWeight: "bold", textAlign: "center", verticalAlign: "middle", padding: "4px 3px", background: "#f8fafc", border: "1px solid #000000", lineHeight: 1.2 }}>Tanggal</th>
+                      <th style={{ width: "17.5%", fontWeight: "bold", textAlign: "center", verticalAlign: "middle", padding: "4px 3px", background: "#f8fafc", border: "1px solid #000000", lineHeight: 1.2 }}>Uraian</th>
+                      <th style={{ width: "10%", fontWeight: "bold", textAlign: "center", verticalAlign: "middle", padding: "4px 3px", background: "#f8fafc", border: "1px solid #000000", lineHeight: 1.2 }}>No. Bukti</th>
+                      <th style={{ width: "13%", fontWeight: "bold", textAlign: "right", verticalAlign: "middle", padding: "4px 3px", background: "#f8fafc", border: "1px solid #000000", lineHeight: 1.2 }}>Jumlah</th>
 
-                      <th style={{ width: "68px", fontWeight: "bold", textAlign: "center", verticalAlign: "middle", padding: "4px 5px", background: "#f8fafc", border: "1px solid #000000", lineHeight: 1.2 }}>Tanggal</th>
-                      <th style={{ fontWeight: "bold", textAlign: "center", verticalAlign: "middle", padding: "4px 5px", background: "#f8fafc", border: "1px solid #000000", lineHeight: 1.2 }}>Uraian</th>
-                      <th style={{ width: "85px", fontWeight: "bold", textAlign: "center", verticalAlign: "middle", padding: "4px 5px", background: "#f8fafc", border: "1px solid #000000", lineHeight: 1.2 }}>No. Bukti</th>
-                      <th style={{ width: "110px", fontWeight: "bold", textAlign: "right", verticalAlign: "middle", padding: "4px 5px", background: "#f8fafc", border: "1px solid #000000", lineHeight: 1.2 }}>Jumlah</th>
+                      <th style={{ width: "9.5%", fontWeight: "bold", textAlign: "center", verticalAlign: "middle", padding: "4px 3px", background: "#f8fafc", border: "1px solid #000000", lineHeight: 1.2 }}>Tanggal</th>
+                      <th style={{ width: "17.5%", fontWeight: "bold", textAlign: "center", verticalAlign: "middle", padding: "4px 3px", background: "#f8fafc", border: "1px solid #000000", lineHeight: 1.2 }}>Uraian</th>
+                      <th style={{ width: "10%", fontWeight: "bold", textAlign: "center", verticalAlign: "middle", padding: "4px 3px", background: "#f8fafc", border: "1px solid #000000", lineHeight: 1.2 }}>No. Bukti</th>
+                      <th style={{ width: "13%", fontWeight: "bold", textAlign: "right", verticalAlign: "middle", padding: "4px 3px", background: "#f8fafc", border: "1px solid #000000", lineHeight: 1.2 }}>Jumlah</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -894,30 +895,30 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
                         return (
                           <tr key={`row-${rIdx}`}>
                             {/* Penerimaan */}
-                            <td style={{ border: "1px solid #000000", padding: "3px 5px", verticalAlign: "top", textAlign: "left", whiteSpace: "nowrap" }}>
+                            <td style={{ border: "1px solid #000000", padding: "3px 3.5px", verticalAlign: "top", textAlign: "left", whiteSpace: "nowrap" }}>
                               {pen ? pen.tanggal : "\u00A0"}
                             </td>
-                            <td style={{ border: "1px solid #000000", padding: "3px 5px", verticalAlign: "top", textAlign: "left", lineHeight: 1.25 }}>
+                            <td style={{ border: "1px solid #000000", padding: "3px 3.5px", verticalAlign: "top", textAlign: "left", lineHeight: 1.25, overflowWrap: "break-word", wordBreak: "break-word" }}>
                               {pen ? formatUraian(pen.uraian) : "\u00A0"}
                             </td>
-                            <td style={{ border: "1px solid #000000", padding: "3px 5px", verticalAlign: "top", textAlign: "left", fontFamily: "Arial, sans-serif" }}>
+                            <td style={{ border: "1px solid #000000", padding: "3px 3.5px", verticalAlign: "top", textAlign: "left", fontFamily: "Arial, sans-serif", overflowWrap: "break-word", wordBreak: "break-word" }}>
                               {pen ? pen.noBukti : "\u00A0"}
                             </td>
-                            <td style={{ border: "1px solid #000000", padding: "3px 5px", verticalAlign: "top", textAlign: "right", whiteSpace: "nowrap" }}>
+                            <td style={{ border: "1px solid #000000", padding: "3px 3.5px", verticalAlign: "top", textAlign: "right", whiteSpace: "nowrap" }}>
                               {pen ? `Rp ${pen.jumlah.toLocaleString("id-ID")}` : "\u00A0"}
                             </td>
 
                             {/* Pengeluaran */}
-                            <td style={{ border: "1px solid #000000", padding: "3px 5px", verticalAlign: "top", textAlign: "left", whiteSpace: "nowrap" }}>
+                            <td style={{ border: "1px solid #000000", padding: "3px 3.5px", verticalAlign: "top", textAlign: "left", whiteSpace: "nowrap" }}>
                               {peng ? peng.tanggal : "\u00A0"}
                             </td>
-                            <td style={{ border: "1px solid #000000", padding: "3px 5px", verticalAlign: "top", textAlign: "left", lineHeight: 1.25 }}>
+                            <td style={{ border: "1px solid #000000", padding: "3px 3.5px", verticalAlign: "top", textAlign: "left", lineHeight: 1.25, overflowWrap: "break-word", wordBreak: "break-word" }}>
                               {peng ? formatUraian(peng.uraian) : "\u00A0"}
                             </td>
-                            <td style={{ border: "1px solid #000000", padding: "3px 5px", verticalAlign: "top", textAlign: "left", fontFamily: "Arial, sans-serif" }}>
+                            <td style={{ border: "1px solid #000000", padding: "3px 3.5px", verticalAlign: "top", textAlign: "left", fontFamily: "Arial, sans-serif", overflowWrap: "break-word", wordBreak: "break-word" }}>
                               {peng ? peng.noBukti : "\u00A0"}
                             </td>
-                            <td style={{ border: "1px solid #000000", padding: "3px 5px", verticalAlign: "top", textAlign: "right", whiteSpace: "nowrap" }}>
+                            <td style={{ border: "1px solid #000000", padding: "3px 3.5px", verticalAlign: "top", textAlign: "right", whiteSpace: "nowrap" }}>
                               {peng ? `Rp ${peng.jumlah.toLocaleString("id-ID")}` : "\u00A0"}
                             </td>
                           </tr>
@@ -928,11 +929,11 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
                   <tfoot>
                     {/* Baris 1: Jumlah Penerimaan & Pengeluaran */}
                     <tr style={{ fontWeight: "bold" }}>
-                      <td colSpan={3} style={{ textAlign: "right", padding: "4px 6px", fontWeight: "bold", border: "1px solid #000000" }}>Jumlah Penerimaan</td>
-                      <td style={{ textAlign: "right", padding: "4px 6px", fontWeight: "bold", whiteSpace: "nowrap", border: "1px solid #000000" }}>Rp {bkuData.totalPenerimaan.toLocaleString("id-ID")}</td>
+                      <td colSpan={3} style={{ textAlign: "right", padding: "3.5px 4px", fontWeight: "bold", border: "1px solid #000000" }}>Jumlah Penerimaan</td>
+                      <td style={{ textAlign: "right", padding: "3.5px 4px", fontWeight: "bold", whiteSpace: "nowrap", border: "1px solid #000000" }}>Rp {bkuData.totalPenerimaan.toLocaleString("id-ID")}</td>
 
-                      <td colSpan={3} style={{ textAlign: "right", padding: "4px 6px", fontWeight: "bold", border: "1px solid #000000" }}>Jumlah Pengeluaran</td>
-                      <td style={{ textAlign: "right", padding: "4px 6px", fontWeight: "bold", whiteSpace: "nowrap", border: "1px solid #000000" }}>Rp {bkuData.totalPengeluaran.toLocaleString("id-ID")}</td>
+                      <td colSpan={3} style={{ textAlign: "right", padding: "3.5px 4px", fontWeight: "bold", border: "1px solid #000000" }}>Jumlah Pengeluaran</td>
+                      <td style={{ textAlign: "right", padding: "3.5px 4px", fontWeight: "bold", whiteSpace: "nowrap", border: "1px solid #000000" }}>Rp {bkuData.totalPengeluaran.toLocaleString("id-ID")}</td>
                     </tr>
 
                     {/* Baris 2: Saldo Akhir Bulan */}
@@ -940,19 +941,19 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
                       <td colSpan={3} style={{ border: "1px solid #000000" }}>&nbsp;</td>
                       <td style={{ border: "1px solid #000000" }}>&nbsp;</td>
 
-                      <td colSpan={3} style={{ textAlign: "right", padding: "4px 6px", fontWeight: "bold", border: "1px solid #000000" }}>Saldo Akhir Bulan</td>
-                      <td style={{ textAlign: "right", padding: "4px 6px", fontWeight: "bold", whiteSpace: "nowrap", border: "1px solid #000000" }}>
+                      <td colSpan={3} style={{ textAlign: "right", padding: "3.5px 4px", fontWeight: "bold", border: "1px solid #000000" }}>Saldo Akhir Bulan</td>
+                      <td style={{ textAlign: "right", padding: "3.5px 4px", fontWeight: "bold", whiteSpace: "nowrap", border: "1px solid #000000" }}>
                         {saldoAkhirFormatted}
                       </td>
                     </tr>
 
                     {/* Baris 3: Jumlah Penutupan */}
                     <tr style={{ fontWeight: "bold" }}>
-                      <td colSpan={3} style={{ textAlign: "right", padding: "4px 6px", fontWeight: "bold", border: "1px solid #000000" }}>Jumlah Penutupan</td>
+                      <td colSpan={3} style={{ textAlign: "right", padding: "3.5px 4px", fontWeight: "bold", border: "1px solid #000000" }}>Jumlah Penutupan</td>
                       <td style={{ border: "1px solid #000000" }}>&nbsp;</td>
 
-                      <td colSpan={3} style={{ textAlign: "right", padding: "4px 6px", fontWeight: "bold", border: "1px solid #000000" }}>Jumlah Penutupan</td>
-                      <td style={{ textAlign: "right", padding: "4px 6px", fontWeight: "bold", whiteSpace: "nowrap", border: "1px solid #000000" }}>
+                      <td colSpan={3} style={{ textAlign: "right", padding: "3.5px 4px", fontWeight: "bold", border: "1px solid #000000" }}>Jumlah Penutupan</td>
+                      <td style={{ textAlign: "right", padding: "3.5px 4px", fontWeight: "bold", whiteSpace: "nowrap", border: "1px solid #000000" }}>
                         {penutupanRightFormatted}
                       </td>
                     </tr>
@@ -962,9 +963,9 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
             })()}
 
             {/* Tanda Tangan Resmi Sesuai Gambar Referensi */}
-            <div style={{ marginTop: "20px", display: "flex", justifyContent: "space-between", fontSize: "11px", padding: "0 40px", fontFamily: "Arial, Helvetica, sans-serif", lineHeight: 1.25 }}>
+            <div style={{ marginTop: "24px", display: "flex", justifyContent: "space-between", fontSize: "10.5px", padding: "0 16px", fontFamily: "Arial, Helvetica, sans-serif", lineHeight: 1.25 }}>
               {/* Kiri: Mengetahui Kepala MD */}
-              <div style={{ width: "280px", textAlign: "center", display: "flex", flexDirection: "column", justifyContent: "space-between", minHeight: "85px" }}>
+              <div style={{ width: "220px", textAlign: "center", display: "flex", flexDirection: "column", justifyContent: "space-between", minHeight: "85px" }}>
                 <div>
                   <p style={{ margin: 0, lineHeight: 1.25 }}>Mengetahui,</p>
                   <p style={{ margin: "2px 0 0 0", lineHeight: 1.25 }}>Kepala MD {cleanMadinTitle(profil.namaLembaga)}</p>
@@ -975,7 +976,7 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
               </div>
 
               {/* Kanan: Titimangsa & Bendahara */}
-              <div style={{ width: "280px", textAlign: "center", display: "flex", flexDirection: "column", justifyContent: "space-between", minHeight: "85px" }}>
+              <div style={{ width: "220px", textAlign: "center", display: "flex", flexDirection: "column", justifyContent: "space-between", minHeight: "85px" }}>
                 <div>
                   <p style={{ margin: 0, lineHeight: 1.25 }}>{getTanggalPenutupanBuku(profil.kecamatan || profil.kabupaten, tahun, selectedBulan)}</p>
                   <p style={{ margin: "2px 0 0 0", lineHeight: 1.25 }}>Bendahara</p>
@@ -988,7 +989,7 @@ export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
           </div>
 
           {/* Footer Dokumen printed by Santri di bagian paling bawah halaman A4 */}
-          <div style={{ position: "absolute", bottom: "5mm", left: "15mm", fontSize: "9.5px", color: "#64748b", margin: 0, padding: 0, fontStyle: "normal" }}>
+          <div style={{ position: "absolute", bottom: "7mm", left: "10mm", fontSize: "9.5px", color: "#64748b", margin: 0, padding: 0, fontStyle: "normal" }}>
             printed by Santri
           </div>
         </div>
