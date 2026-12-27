@@ -16,12 +16,7 @@ import {
   RefreshCw,
   AlertCircle,
   Sparkles,
-  Layers,
-  ChevronDown,
-  ChevronUp,
-  Check,
-  X,
-  Info
+  Layers
 } from "lucide-react";
 import { 
   RABData, 
@@ -70,8 +65,7 @@ export default function SusunRabView({
   const [saveStatus, setSaveStatus] = useState<"success" | "error" | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
 
-  // 3. Rules and deletion state helpers
-  const [expandedRules, setExpandedRules] = useState<Record<number, boolean>>({ 0: true });
+  // 3. Deletion state helper
   const [confirmDeleteCompIdx, setConfirmDeleteCompIdx] = useState<number | null>(null);
 
   const isEditMode = Boolean(initialTahun);
@@ -94,15 +88,11 @@ export default function SusunRabView({
       setSumberDana(existingRab.sumberDana);
       setKomponenList(JSON.parse(JSON.stringify(existingRab.komponenList)));
       setPaguAnggaran(existingRab.paguAnggaran || 0);
-      
-      // Expand first rule by default in edit mode too
-      setExpandedRules({ 0: true });
     } else {
       // New mode: start with an empty list so the user can select exactly what components they want to add
       setEditingRabId(undefined);
       setKomponenList([]);
       setPaguAnggaran(15000000); // default pagu
-      setExpandedRules({});
 
       const currentYear = new Date().getFullYear().toString();
       if (initialTahun) {
@@ -170,10 +160,7 @@ export default function SusunRabView({
       items: []
     };
     const newList = [...komponenList, newComponent];
-    const newIdx = newList.length - 1;
     setKomponenList(newList);
-    // Expand rules for the newly added component
-    setExpandedRules((prev) => ({ ...prev, [newIdx]: true }));
     setConfirmDeleteCompIdx(null);
   };
 
@@ -183,13 +170,6 @@ export default function SusunRabView({
     newList.splice(compIdx, 1);
     setKomponenList(newList);
     setConfirmDeleteCompIdx(null);
-
-    // Re-align expanded rules states
-    const newExpanded: Record<number, boolean> = {};
-    newList.forEach((_, idx) => {
-      newExpanded[idx] = expandedRules[idx] !== undefined ? expandedRules[idx] : false;
-    });
-    setExpandedRules(newExpanded);
   };
 
   // Change a component's category type
@@ -529,9 +509,7 @@ export default function SusunRabView({
                   items: []
                 };
                 const newList = [...komponenList, newComponent];
-                const newIdx = newList.length - 1;
                 setKomponenList(newList);
-                setExpandedRules((prev) => ({ ...prev, [newIdx]: true }));
                 setConfirmDeleteCompIdx(null);
                 // Reset select value back to placeholder
                 e.target.value = "";
@@ -570,14 +548,6 @@ export default function SusunRabView({
             const compNo = compIdx + 1;
             const subtotal = komponen.items.reduce((sum, i) => sum + i.total, 0);
 
-            // Get detail rules of selected component category
-            const matchedDetail = KOMPONEN_DETAILS.find((d) => 
-              d.nama === komponen.nama || 
-              d.label.toLowerCase() === komponen.nama.toLowerCase() ||
-              (komponen.nama.toLowerCase().includes("honor") && d.id === "honorarium")
-            ) || KOMPONEN_DETAILS[0];
-            const isRulesExpanded = !!expandedRules[compIdx];
-
             return (
               <div 
                 key={`${komponen.nama}-${compIdx}`} 
@@ -614,19 +584,8 @@ export default function SusunRabView({
                   </div>
                 </div>
                 
-                {/* Actions: Toggle Rules Guide, Add Row, Delete Component */}
+                {/* Actions: Add Row, Delete Component */}
                 <div className="flex flex-wrap items-center gap-2 self-start md:self-auto shrink-0">
-                  {/* Toggle Rules Guide Button */}
-                  <button
-                    type="button"
-                    onClick={() => setExpandedRules((prev) => ({ ...prev, [compIdx]: !prev[compIdx] }))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition cursor-pointer"
-                  >
-                    <Info className="w-3.5 h-3.5 text-emerald-700" />
-                    <span className="hidden sm:inline">Panduan Belanja</span>
-                    {isRulesExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                  </button>
-
                   {/* Add Row Button */}
                   <button
                     type="button"
@@ -668,56 +627,6 @@ export default function SusunRabView({
                   )}
                 </div>
               </div>
-
-              {/* Dynamic Rules Box (Panduan Belanja) */}
-              {isRulesExpanded && (
-                <div className="bg-emerald-50/30 border-b border-slate-200/60 p-4 sm:p-5 space-y-3">
-                  <div className="flex items-start gap-2.5">
-                    <Info className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-                    <div className="space-y-0.5">
-                      <p className="text-xs font-bold text-emerald-950 uppercase tracking-wider">Aturan Belanja & Deskripsi Komponen</p>
-                      <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                        {matchedDetail.deskripsi}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Boleh vs Tidak Boleh grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                    {/* Boleh (Allowed) */}
-                    <div className="bg-white/80 border border-emerald-100/80 rounded-lg p-3 space-y-1.5">
-                      <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-700 uppercase tracking-wider bg-emerald-50 px-2 py-0.5 rounded-md">
-                        <Check className="w-3 h-3 shrink-0 text-emerald-600" />
-                        Boleh Digunakan Untuk:
-                      </span>
-                      <ul className="list-none space-y-1 text-[11px] text-slate-600 font-medium pl-1">
-                        {matchedDetail.boleh.map((b, bIdx) => (
-                          <li key={bIdx} className="flex items-start gap-1.5">
-                            <span className="text-emerald-500 font-bold select-none">•</span>
-                            <span className="leading-tight">{b}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    {/* Tidak Boleh (Forbidden) */}
-                    <div className="bg-white/80 border border-rose-100/80 rounded-lg p-3 space-y-1.5">
-                      <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-rose-700 uppercase tracking-wider bg-rose-50 px-2 py-0.5 rounded-md">
-                        <X className="w-3 h-3 shrink-0 text-rose-500" />
-                        TIDAK Boleh Digunakan Untuk:
-                      </span>
-                      <ul className="list-none space-y-1 text-[11px] text-slate-600 font-medium pl-1">
-                        {matchedDetail.tidakBoleh.map((tb, tbIdx) => (
-                          <li key={tbIdx} className="flex items-start gap-1.5">
-                            <span className="text-rose-500 font-bold select-none">•</span>
-                            <span className="leading-tight text-slate-800 font-semibold">{tb}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-              )}
 
               {/* Items Table/Cards */}
               <div className="p-0 sm:p-4">
