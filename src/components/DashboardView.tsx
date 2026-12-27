@@ -21,13 +21,14 @@ import {
   X
 } from "lucide-react";
 import { RABData, ProfilLembaga } from "../types";
+import { normalizeSumberDana } from "../services/db";
 
 interface DashboardViewProps {
   profil: ProfilLembaga;
   rabList: RABData[];
   onNavigate: (tab: string, param?: any) => void;
   isSheetsConnected: boolean;
-  onDeleteRab?: (tahun: string) => Promise<boolean>;
+  onDeleteRab?: (tahun: string, sumberDana?: string) => Promise<boolean>;
 }
 
 export default function DashboardView({ 
@@ -37,22 +38,26 @@ export default function DashboardView({
   isSheetsConnected,
   onDeleteRab 
 }: DashboardViewProps) {
-  const [itemToDelete, setItemToDelete] = useState<string | null>(null);
+  const [itemToDelete, setItemToDelete] = useState<{ tahun: string; sumberDana: string } | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
   
-  // Find latest/active RAB year
-  const sortedRabs = [...rabList].sort((a, b) => parseInt(b.tahun) - parseInt(a.tahun));
+  // Find latest/active RAB (sort tahun desc, sumberDana asc)
+  const sortedRabs = [...rabList].sort((a, b) => {
+    const yearDiff = parseInt(b.tahun, 10) - parseInt(a.tahun, 10);
+    if (!isNaN(yearDiff) && yearDiff !== 0) return yearDiff;
+    return normalizeSumberDana(a.sumberDana).localeCompare(normalizeSumberDana(b.sumberDana));
+  });
   const latestRab = sortedRabs[0] || null;
+  const uniqueYears = Array.from(new Set(sortedRabs.map(r => r.tahun)));
 
   const handleConfirmDelete = async () => {
     if (!itemToDelete || !onDeleteRab) return;
     setIsDeleting(true);
     try {
-      await onDeleteRab(itemToDelete);
+      await onDeleteRab(itemToDelete.tahun, itemToDelete.sumberDana);
       setItemToDelete(null);
     } catch (err) {
       console.error("Gagal menghapus dari dashboard:", err);
-      alert("Gagal menghapus data.");
     } finally {
       setIsDeleting(false);
     }
@@ -177,7 +182,7 @@ export default function DashboardView({
         <div className="bg-gradient-to-br from-brand-gold-pale to-white rounded-xl p-3.5 border-2 border-brand-gold shadow-xs flex items-center justify-between relative overflow-hidden group" id="stat-card-total-budget">
           <div className="space-y-1 relative z-10">
             <p className="text-[11px] font-bold text-brand-gold-muted uppercase tracking-wider font-display">
-              Anggaran Terpakai ({latestRab?.tahun || "-"})
+              Anggaran Terakhir ({latestRab ? `${latestRab.tahun} • ${latestRab.sumberDana}` : "-"})
             </p>
             <h3 className="text-xl font-extrabold text-brand-green font-mono">
               {latestRab ? formatIDR(latestRab.totalAnggaran) : "Rp 0"}
@@ -215,10 +220,10 @@ export default function DashboardView({
               Arsip RAB Tersimpan
             </p>
             <h3 className="text-xl font-black text-slate-800">
-              {rabList.length} <span className="text-xs font-semibold text-slate-500">Tahun Anggaran</span>
+              {rabList.length} <span className="text-xs font-semibold text-slate-500">Dokumen RAB</span>
             </h3>
             <p className="text-[11px] text-slate-500 font-medium truncate max-w-[200px]">
-              Periode: {rabList.map(r => r.tahun).join(", ") || "-"}
+              Periode: {uniqueYears.join(", ") || "-"}
             </p>
           </div>
           <div className="p-2.5 bg-slate-50 text-slate-500 rounded-lg border border-slate-100 shadow-2xs">
@@ -265,34 +270,48 @@ export default function DashboardView({
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
-              {sortedRabs.slice(0, 2).map((rab) => (
-                <div key={rab.tahun} className="py-1.5 flex items-center justify-between hover:bg-brand-krem/40 rounded-lg px-1.5 transition-all">
-                  <div className="space-y-0.5">
-                    <p className="font-bold text-slate-900 text-xs">RAB Tahun Anggaran {rab.tahun}</p>
-                    <p className="text-[10.5px] text-slate-500 font-medium">
-                      Sumber: <span className="font-bold text-brand-green">{rab.sumberDana}</span> &bull; Diupdate: {new Date(rab.updatedAt).toLocaleDateString("id-ID")}
-                    </p>
-                  </div>
-                  <div className="text-right flex items-center gap-1.5">
-                    <span className="font-extrabold text-brand-green text-xs font-mono">{formatIDR(rab.totalAnggaran)}</span>
-                    <button
-                      onClick={() => onNavigate("susun", { editTahun: rab.tahun })}
-                      className="text-xs bg-slate-50 hover:bg-brand-gold-pale text-slate-700 hover:text-brand-gold-muted transition px-2 py-1 rounded-md border border-slate-200 hover:border-brand-gold/30 cursor-pointer font-bold"
-                    >
-                      Edit
-                    </button>
-                    {onDeleteRab && (
+              {sortedRabs.slice(0, 4).map((rab) => {
+                const normSlug = normalizeSumberDana(rab.sumberDana).replace(/\s+/g, "-") || "UMUM";
+                const itemKey = rab.id || `${rab.tahun}-${normSlug}`;
+                const isBkk = normalizeSumberDana(rab.sumberDana).includes("BKK");
+                return (
+                  <div key={itemKey} className="py-1.5 flex items-center justify-between hover:bg-brand-krem/40 rounded-lg px-1.5 transition-all">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <p className="font-bold text-slate-900 text-xs">RAB TA {rab.tahun}</p>
+                        <span className={`px-1.5 py-0.5 rounded border text-[9.5px] font-extrabold leading-none ${
+                          isBkk
+                            ? "bg-indigo-50 text-indigo-800 border-indigo-200"
+                            : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                        }`}>
+                          {rab.sumberDana}
+                        </span>
+                      </div>
+                      <p className="text-[10.5px] text-slate-500 font-medium">
+                        Diupdate: {new Date(rab.updatedAt).toLocaleDateString("id-ID")}
+                      </p>
+                    </div>
+                    <div className="text-right flex items-center gap-1.5">
+                      <span className="font-extrabold text-brand-green text-xs font-mono">{formatIDR(rab.totalAnggaran)}</span>
                       <button
-                        onClick={() => setItemToDelete(rab.tahun)}
-                        className="text-xs p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md border border-transparent hover:border-rose-200 transition cursor-pointer"
-                        title={`Hapus RAB & Pencairan TA ${rab.tahun}`}
+                        onClick={() => onNavigate("susun", { editTahun: rab.tahun, editSumberDana: rab.sumberDana })}
+                        className="text-xs bg-slate-50 hover:bg-brand-gold-pale text-slate-700 hover:text-brand-gold-muted transition px-2 py-1 rounded-md border border-slate-200 hover:border-brand-gold/30 cursor-pointer font-bold"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        Edit
                       </button>
-                    )}
+                      {onDeleteRab && (
+                        <button
+                          onClick={() => setItemToDelete({ tahun: rab.tahun, sumberDana: rab.sumberDana })}
+                          className="text-xs p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md border border-transparent hover:border-rose-200 transition cursor-pointer"
+                          title={`Hapus RAB & Pencairan TA ${rab.tahun} (${rab.sumberDana})`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -337,7 +356,7 @@ export default function DashboardView({
                   Hapus RAB &amp; Pencairan Hibah?
                 </h3>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Apakah Anda yakin ingin menghapus data <strong>RAB Tahun Anggaran {itemToDelete}</strong> beserta data pencairan dana hibah dan belanja terkait? Data yang dihapus tidak dapat dipulihkan.
+                  Apakah Anda yakin ingin menghapus data <strong>RAB TA {itemToDelete.tahun} ({itemToDelete.sumberDana})</strong> beserta data pencairan dana hibah dan belanja terkait? RAB sumber dana lain pada tahun yang sama tetap aman.
                 </p>
               </div>
             </div>

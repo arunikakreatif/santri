@@ -35,9 +35,12 @@ import {
   SATUAN_VOLUME_SUGGESTIONS
 } from "../types";
 
+import { normalizeSumberDana } from "../services/db";
+
 interface SusunRabViewProps {
   profil: ProfilLembaga;
   initialTahun?: string | null;
+  initialSumberDana?: string | null;
   onSaveRab: (rab: RABData) => Promise<boolean>;
   onNavigate: (tab: string, param?: any) => void;
   rabList: RABData[];
@@ -46,13 +49,19 @@ interface SusunRabViewProps {
 export default function SusunRabView({ 
   profil, 
   initialTahun, 
+  initialSumberDana,
   onSaveRab, 
   onNavigate,
   rabList 
 }: SusunRabViewProps) {
+  const availableSumberOptions = profil.sumberDanaOptions && profil.sumberDanaOptions.length > 0
+    ? profil.sumberDanaOptions
+    : ["DAU", "BKK"];
+
   // 1. Core RAB Metadata State
   const [tahun, setTahun] = useState(initialTahun || new Date().getFullYear().toString());
-  const [sumberDana, setSumberDana] = useState(profil.sumberDanaOptions[0] || "DAU");
+  const [sumberDana, setSumberDana] = useState(initialSumberDana || availableSumberOptions[0] || "DAU");
+  const [editingRabId, setEditingRabId] = useState<string | undefined>(undefined);
   const [paguAnggaran, setPaguAnggaran] = useState<number>(15000000);
 
   // 2. Initialize Komponen List State
@@ -65,12 +74,22 @@ export default function SusunRabView({
   const [expandedRules, setExpandedRules] = useState<Record<number, boolean>>({ 0: true });
   const [confirmDeleteCompIdx, setConfirmDeleteCompIdx] = useState<number | null>(null);
 
+  const isEditMode = Boolean(initialTahun);
+
   // Load existing RAB if editing, or initialize a clean template
   useEffect(() => {
-    const existingRab = rabList.find(r => r.tahun === initialTahun);
+    const normInitSumber = normalizeSumberDana(initialSumberDana || undefined);
+    const existingRab = initialTahun
+      ? rabList.find(
+          r =>
+            r.tahun === initialTahun &&
+            (!normInitSumber || normalizeSumberDana(r.sumberDana) === normInitSumber)
+        )
+      : undefined;
     
     if (existingRab) {
       // Edit mode: clone deep to prevent accidental mutations
+      setEditingRabId(existingRab.id);
       setTahun(existingRab.tahun);
       setSumberDana(existingRab.sumberDana);
       setKomponenList(JSON.parse(JSON.stringify(existingRab.komponenList)));
@@ -80,22 +99,41 @@ export default function SusunRabView({
       setExpandedRules({ 0: true });
     } else {
       // New mode: start with an empty list so the user can select exactly what components they want to add
-      const freshList: RABKomponen[] = [];
-      setKomponenList(freshList);
+      setEditingRabId(undefined);
+      setKomponenList([]);
       setPaguAnggaran(15000000); // default pagu
       setExpandedRules({});
-      
-      // If we are creating a new RAB and there is a year, let's prefill
+
+      const currentYear = new Date().getFullYear().toString();
       if (initialTahun) {
         setTahun(initialTahun);
+        const unusedForYear = availableSumberOptions.find(
+          opt =>
+            !rabList.some(
+              r => r.tahun === initialTahun && normalizeSumberDana(r.sumberDana) === normalizeSumberDana(opt)
+            )
+        );
+        setSumberDana(initialSumberDana || unusedForYear || availableSumberOptions[0] || "DAU");
       } else {
-        // Suggest next year that doesn't exist
-        const years = rabList.map(r => parseInt(r.tahun)).filter(y => !isNaN(y));
-        const nextYear = years.length > 0 ? (Math.max(...years) + 1).toString() : new Date().getFullYear().toString();
-        setTahun(nextYear);
+        // Prioritaskan tahun berjalan jika masih ada sumber dana yang belum dibuat RAB-nya
+        const unusedForCurrentYear = availableSumberOptions.find(
+          opt =>
+            !rabList.some(
+              r => r.tahun === currentYear && normalizeSumberDana(r.sumberDana) === normalizeSumberDana(opt)
+            )
+        );
+        if (unusedForCurrentYear) {
+          setTahun(currentYear);
+          setSumberDana(unusedForCurrentYear);
+        } else {
+          const years = rabList.map(r => parseInt(r.tahun, 10)).filter(y => !isNaN(y));
+          const nextYear = years.length > 0 ? (Math.max(...years) + 1).toString() : currentYear;
+          setTahun(nextYear);
+          setSumberDana(availableSumberOptions[0] || "DAU");
+        }
       }
     }
-  }, [initialTahun, rabList]);
+  }, [initialTahun, initialSumberDana, rabList]);
 
   // Format Currency Helper
   const formatIDR = (num: number) => {
@@ -234,9 +272,24 @@ export default function SusunRabView({
       return;
     }
 
-    // Check if saving as a new year, but that year already exists
-    if (!initialTahun && rabList.some(r => r.tahun === tahun)) {
-      setErrorMessage(`RAB untuk Tahun Anggaran ${tahun} sudah ada. Silakan gunakan menu Edit di tab Arsip jika ingin mengubahnya.`);
+    // Check duplicate by BOTH tahun AND sumberDana
+    const normSumber = normalizeSumberDana(sumberDana);
+    const trimmedTahun = tahun.trim();
+    const isDuplicate = rabList.some(r => {
+      if (isEditMode && editingRabId && r.id === editingRabId) return false;
+      if (
+        isEditMode &&
+        r.tahun === initialTahun &&
+        normalizeSumberDana(r.sumberDana) === normalizeSumberDana(initialSumberDana || r.sumberDana)
+      ) {
+        return false;
+      }
+      return r.tahun === trimmedTahun && normalizeSumberDana(r.sumberDana) === normSumber;
+    });
+    if (!isEditMode && isDuplicate) {
+      setErrorMessage(
+        `RAB untuk Tahun Anggaran ${trimmedTahun} dengan Sumber Dana ${sumberDana} sudah ada. Silakan pilih sumber dana lain (misal BKK/DAU) atau gunakan menu Edit di tab Arsip.`
+      );
       return;
     }
 
@@ -246,8 +299,9 @@ export default function SusunRabView({
 
     const grandTotal = calculateGrandTotal();
     const finalRabData: RABData = {
-      tahun: tahun.trim(),
-      sumberDana,
+      id: editingRabId,
+      tahun: trimmedTahun,
+      sumberDana: sumberDana.trim(),
       totalAnggaran: grandTotal,
       paguAnggaran,
       komponenList,
@@ -291,10 +345,10 @@ export default function SusunRabView({
           </button>
           <h1 className="text-2xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
             <Layers className="w-6 h-6 text-emerald-700" />
-            {initialTahun ? `Edit RAB Tahun Anggaran ${initialTahun}` : "Susun Rencana Anggaran Biaya (RAB)"}
+            {initialTahun ? `Edit RAB TA ${initialTahun} (${sumberDana})` : "Susun Rencana Anggaran Biaya (RAB)"}
           </h1>
           <p className="text-sm text-slate-500">
-            Isi rincian anggaran biaya dengan memilih komponen kegiatan BPPDGS secara fleksibel dan menyusun sub-item secara manual.
+            Isi rincian anggaran biaya berdasarkan tahun anggaran dan sumber dana (misalnya BKK dan DAU dapat dibuat terpisah di tahun yang sama).
           </p>
         </div>
       </div>
@@ -324,11 +378,11 @@ export default function SusunRabView({
                   min="2000"
                   max="2100"
                   required
-                  disabled={!!initialTahun} // Lock year on edit mode
+                  disabled={isEditMode} // Lock year on edit mode
                   value={tahun}
                   onChange={(e) => setTahun(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 outline-none text-sm font-semibold disabled:bg-slate-50 disabled:text-slate-500 transition"
-                  placeholder="Contoh: 2025"
+                  placeholder="Contoh: 2026"
                 />
               </div>
 
@@ -340,14 +394,18 @@ export default function SusunRabView({
                 </label>
                 <select
                   value={sumberDana}
+                  disabled={isEditMode && !!initialSumberDana}
                   onChange={(e) => setSumberDana(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 outline-none text-sm font-semibold transition bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 outline-none text-sm font-semibold disabled:bg-slate-50 disabled:text-slate-500 transition bg-white"
                 >
-                  {profil.sumberDanaOptions.map((opt) => (
+                  {availableSumberOptions.map((opt) => (
                     <option key={opt} value={opt}>
                       {opt}
                     </option>
                   ))}
+                  {!availableSumberOptions.some(opt => normalizeSumberDana(opt) === normalizeSumberDana(sumberDana)) && sumberDana && (
+                    <option value={sumberDana}>{sumberDana}</option>
+                  )}
                 </select>
               </div>
 
@@ -368,9 +426,27 @@ export default function SusunRabView({
                 />
               </div>
             </div>
-            {initialTahun && (
-              <p className="text-[10px] text-slate-400 italic">Tahun anggaran tidak dapat diubah pada mode pengeditan.</p>
-            )}
+            {isEditMode ? (
+              <p className="text-[10px] text-slate-400 italic">Tahun anggaran dan sumber dana dikunci pada mode pengeditan.</p>
+            ) : (() => {
+              const sameYearRabs = rabList.filter(r => r.tahun === tahun.trim());
+              if (sameYearRabs.length === 0) return null;
+              const existingSources = sameYearRabs.map(r => r.sumberDana).join(", ");
+              const alreadyTaken = sameYearRabs.some(
+                r => normalizeSumberDana(r.sumberDana) === normalizeSumberDana(sumberDana)
+              );
+              return (
+                <p className={`text-[11px] font-medium px-3 py-1.5 rounded-lg border ${
+                  alreadyTaken
+                    ? "bg-amber-50 border-amber-200 text-amber-800"
+                    : "bg-emerald-50 border-emerald-200 text-emerald-800"
+                }`}>
+                  {alreadyTaken
+                    ? `TA ${tahun} dengan sumber dana ${sumberDana} sudah ada (${existingSources}). Pilih sumber dana lain untuk menambah RAB baru di TA ${tahun}.`
+                    : `Sudah ada RAB TA ${tahun} untuk: ${existingSources}. Anda dapat menambahkan RAB baru untuk sumber dana ${sumberDana}.`}
+                </p>
+              );
+            })()}
           </div>
 
           {/* MIDDLE DIVIDER */}
@@ -910,7 +986,7 @@ export default function SusunRabView({
               ) : (
                 <>
                   <Save className="w-4 h-4" />
-                  Simpan RAB {tahun ? `TA ${tahun}` : ""}
+                  Simpan RAB {tahun ? `TA ${tahun} (${sumberDana})` : ""}
                 </>
               )}
             </button>

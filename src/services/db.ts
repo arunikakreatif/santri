@@ -691,6 +691,32 @@ export const saveProfil = async (profil: ProfilLembaga): Promise<boolean> => {
   return true;
 };
 
+// --- SUMBER DANA HELPERS ---
+
+export const normalizeSumberDana = (s?: string): string => (s || "").trim().toUpperCase();
+
+export const matchesSumberDana = (a?: string, b?: string): boolean => {
+  const normA = normalizeSumberDana(a);
+  const normB = normalizeSumberDana(b);
+  if (!normA || !normB) return false;
+  if (normA === normB) return true;
+  const tokenA = normA.split(/\s+/)[0];
+  const tokenB = normB.split(/\s+/)[0];
+  return Boolean(tokenA && tokenB && tokenA === tokenB);
+};
+
+export const getRabUniqueKey = (rab: { tahun: string; sumberDana?: string; id?: string }): string => {
+  return `${rab.tahun}__${normalizeSumberDana(rab.sumberDana)}`;
+};
+
+const sortRabList = (list: RABData[]): RABData[] => {
+  return [...list].sort((a, b) => {
+    const yearDiff = parseInt(b.tahun, 10) - parseInt(a.tahun, 10);
+    if (!isNaN(yearDiff) && yearDiff !== 0) return yearDiff;
+    return normalizeSumberDana(a.sumberDana).localeCompare(normalizeSumberDana(b.sumberDana));
+  });
+};
+
 // --- RAB SERVICE ---
 
 export const getRabList = async (madinId?: string): Promise<RABData[]> => {
@@ -702,7 +728,7 @@ export const getRabList = async (madinId?: string): Promise<RABData[]> => {
     try {
       const remoteData = await getFromAppsScript("get_rab_list");
       if (remoteData && remoteData.success && Array.isArray(remoteData.data)) {
-        const sortedData = remoteData.data.sort((a: any, b: any) => parseInt(b.tahun) - parseInt(a.tahun));
+        const sortedData = sortRabList(remoteData.data);
         localStorage.setItem("rab_list", JSON.stringify(sortedData));
         fallback = sortedData;
       }
@@ -712,36 +738,63 @@ export const getRabList = async (madinId?: string): Promise<RABData[]> => {
   }
 
   // Filter by Madin ID (with fallback for legacy items)
-  return fallback
-    .filter(r => (r.madinId || "madin-baiturrohman") === targetMadinId)
-    .sort((a: any, b: any) => parseInt(b.tahun) - parseInt(a.tahun));
+  return sortRabList(
+    fallback.filter(r => (r.madinId || "madin-baiturrohman") === targetMadinId)
+  );
 };
 
-export const getRab = async (tahun: string, madinId?: string): Promise<RABData | null> => {
+export const getRab = async (
+  tahun: string,
+  madinId?: string,
+  sumberDana?: string
+): Promise<RABData | null> => {
   const list = await getRabList(madinId);
+  if (sumberDana) {
+    const normTarget = normalizeSumberDana(sumberDana);
+    const foundByPair = list.find(
+      r => r.tahun === tahun && normalizeSumberDana(r.sumberDana) === normTarget
+    );
+    return foundByPair || null;
+  }
   const found = list.find(r => r.tahun === tahun);
   return found || null;
 };
 
 export const saveRab = async (rab: RABData): Promise<boolean> => {
   const targetMadinId = rab.madinId || getActiveMadinId();
+  const targetSumber = normalizeSumberDana(rab.sumberDana);
   const localData = localStorage.getItem("rab_list");
   let allRabs: RABData[] = localData ? JSON.parse(localData) : [];
 
+  let existingIndex = -1;
+  if (rab.id) {
+    existingIndex = allRabs.findIndex(
+      r => r.id === rab.id && (r.madinId || "madin-baiturrohman") === targetMadinId
+    );
+  }
+  if (existingIndex < 0) {
+    existingIndex = allRabs.findIndex(
+      r =>
+        r.tahun === rab.tahun &&
+        normalizeSumberDana(r.sumberDana) === targetSumber &&
+        (r.madinId || "madin-baiturrohman") === targetMadinId
+    );
+  }
+
+  const existing = existingIndex >= 0 ? allRabs[existingIndex] : null;
+  const nowIso = new Date().toISOString();
   const updatedRab: RABData = {
     ...rab,
+    id: rab.id || existing?.id || `rab-${generateId()}`,
     madinId: targetMadinId,
-    updatedAt: new Date().toISOString()
+    sumberDana: (rab.sumberDana || "").trim(),
+    createdAt: existing?.createdAt || rab.createdAt || nowIso,
+    updatedAt: nowIso
   };
 
-  const existingIndex = allRabs.findIndex(
-    r => r.tahun === rab.tahun && (r.madinId || "madin-baiturrohman") === targetMadinId
-  );
-  
   if (existingIndex >= 0) {
     allRabs[existingIndex] = updatedRab;
   } else {
-    updatedRab.createdAt = new Date().toISOString();
     allRabs.push(updatedRab);
   }
 
@@ -754,44 +807,70 @@ export const saveRab = async (rab: RABData): Promise<boolean> => {
         data: updatedRab
       });
     } catch (e: any) {
-      console.warn(`Sinkronisasi RAB ${rab.tahun} ke Google Sheets tertunda/gagal:`, e?.message || e);
+      console.warn(`Sinkronisasi RAB ${rab.tahun} (${updatedRab.sumberDana}) ke Google Sheets tertunda/gagal:`, e?.message || e);
     }
   }
   return true;
 };
 
-export const deleteRab = async (tahun: string, madinId?: string): Promise<boolean> => {
+export const deleteRab = async (
+  tahun: string,
+  madinId?: string,
+  sumberDana?: string
+): Promise<boolean> => {
   const targetMadinId = madinId || getActiveMadinId();
+  const hasSumberFilter = Boolean(sumberDana && sumberDana.trim());
+  const targetSumber = normalizeSumberDana(sumberDana);
   const localData = localStorage.getItem("rab_list");
   let allRabs: RABData[] = localData ? JSON.parse(localData) : [];
-  
-  const filtered = allRabs.filter(
-    r => !(r.tahun === tahun && (r.madinId === targetMadinId || !r.madinId || targetMadinId === "madin-baiturrohman"))
-  );
+
+  const filtered = allRabs.filter(r => {
+    const sameMadin =
+      r.madinId === targetMadinId || !r.madinId || targetMadinId === "madin-baiturrohman";
+    if (!sameMadin || r.tahun !== tahun) return true;
+    if (hasSumberFilter) {
+      return normalizeSumberDana(r.sumberDana) !== targetSumber;
+    }
+    return false;
+  });
   localStorage.setItem("rab_list", JSON.stringify(filtered));
 
-  // Hapus juga data pencairan dana hibah terkait tahun ini
+  // Hapus data pencairan dana hibah terkait tahun & sumber dana ini
+  const deletedPenerimaanIds: string[] = [];
   const rawPen = localStorage.getItem("penerimaan_dana_list");
   if (rawPen) {
     try {
       let penList: PenerimaanDana[] = JSON.parse(rawPen);
-      penList = penList.filter(
-        p => !(p.tahun === tahun && (p.madinId === targetMadinId || !p.madinId || targetMadinId === "madin-baiturrohman"))
-      );
+      penList = penList.filter(p => {
+        const sameMadin =
+          p.madinId === targetMadinId || !p.madinId || targetMadinId === "madin-baiturrohman";
+        const shouldRemove =
+          sameMadin &&
+          p.tahun === tahun &&
+          (!hasSumberFilter || matchesSumberDana(p.sumberDana, targetSumber));
+        if (shouldRemove && p.id) deletedPenerimaanIds.push(p.id);
+        return !shouldRemove;
+      });
       localStorage.setItem("penerimaan_dana_list", JSON.stringify(penList));
     } catch (e) {
       // ignore
     }
   }
 
-  // Hapus juga data kwitansi transaksi belanja terkait tahun ini
+  // Hapus data kwitansi transaksi belanja terkait tahun & sumber dana ini
   const rawKwt = localStorage.getItem("kwitansi_list");
   if (rawKwt) {
     try {
       let kwtList: Kwitansi[] = JSON.parse(rawKwt);
-      kwtList = kwtList.filter(
-        k => !(k.tahun === tahun && (k.madinId === targetMadinId || !k.madinId || targetMadinId === "madin-baiturrohman"))
-      );
+      kwtList = kwtList.filter(k => {
+        const sameMadin =
+          k.madinId === targetMadinId || !k.madinId || targetMadinId === "madin-baiturrohman";
+        const shouldRemove =
+          sameMadin &&
+          k.tahun === tahun &&
+          (!hasSumberFilter || matchesSumberDana(k.sumberDana, targetSumber));
+        return !shouldRemove;
+      });
       localStorage.setItem("kwitansi_list", JSON.stringify(kwtList));
     } catch (e) {
       // ignore
@@ -802,21 +881,27 @@ export const deleteRab = async (tahun: string, madinId?: string): Promise<boolea
     try {
       await postToAppsScript({
         action: "delete_rab",
-        tahun: tahun
-      });
-      await postToAppsScript({
-        action: "delete_penerimaan_dana",
         tahun: tahun,
-        madinId: targetMadinId
+        sumberDana: hasSumberFilter ? (sumberDana || "").trim() : undefined
       });
+      if (deletedPenerimaanIds.length > 0) {
+        for (const penId of deletedPenerimaanIds) {
+          await postToAppsScript({
+            action: "delete_penerimaan_dana",
+            id: penId,
+            tahun: tahun,
+            madinId: targetMadinId
+          });
+        }
+      }
     } catch (e: any) {
-      console.warn(`Sinkronisasi hapus RAB ${tahun} ke Google Sheets tertunda/gagal:`, e?.message || e);
+      console.warn(`Sinkronisasi hapus RAB ${tahun} (${sumberDana || "semua"}) ke Google Sheets tertunda/gagal:`, e?.message || e);
     }
   }
   return true;
 };
 
-// === MENU PENERIMAAN DANA HIBAH (TAHUNAN) ===
+// === MENU PENERIMAAN DANA HIBAH (TAHUNAN PER SUMBER DANA) ===
 
 export const getPenerimaanDanaList = (madinId?: string): PenerimaanDana[] => {
   const targetMadinId = madinId || getActiveMadinId();
@@ -826,15 +911,29 @@ export const getPenerimaanDanaList = (madinId?: string): PenerimaanDana[] => {
     const list: PenerimaanDana[] = JSON.parse(raw);
     return list
       .filter(p => p.madinId === targetMadinId)
-      .sort((a, b) => parseInt(b.tahun) - parseInt(a.tahun));
+      .sort((a, b) => {
+        const yearDiff = parseInt(b.tahun, 10) - parseInt(a.tahun, 10);
+        if (!isNaN(yearDiff) && yearDiff !== 0) return yearDiff;
+        return normalizeSumberDana(a.sumberDana).localeCompare(normalizeSumberDana(b.sumberDana));
+      });
   } catch (e) {
     return [];
   }
 };
 
-export const getPenerimaanDana = (madinId: string, tahun: string): PenerimaanDana | null => {
+export const getPenerimaanDana = (
+  madinId: string,
+  tahun: string,
+  sumberDana?: string
+): PenerimaanDana | null => {
   const list = getPenerimaanDanaList(madinId);
-  const existing = list.find(p => p.tahun === tahun);
+  const existing = list.find(p => {
+    if (p.tahun !== tahun) return false;
+    if (sumberDana && sumberDana.trim()) {
+      return matchesSumberDana(p.sumberDana, sumberDana);
+    }
+    return true;
+  });
   return existing || null;
 };
 
@@ -842,14 +941,18 @@ export const savePenerimaanDana = async (data: PenerimaanDana): Promise<{ succes
   const raw = localStorage.getItem("penerimaan_dana_list");
   let list: PenerimaanDana[] = raw ? JSON.parse(raw) : [];
 
-  // Validasi ketat: HANYA DIISI 1 KALI per tahun anggaran per Madin
+  // Validasi: HANYA DIISI 1 KALI per tahun anggaran & sumber dana per Madin
   const duplicate = list.find(
-    p => p.madinId === data.madinId && p.tahun === data.tahun && p.id !== data.id
+    p =>
+      p.madinId === data.madinId &&
+      p.tahun === data.tahun &&
+      matchesSumberDana(p.sumberDana, data.sumberDana) &&
+      p.id !== data.id
   );
   if (duplicate) {
     return {
       success: false,
-      message: `Penerimaan Dana Hibah Tahun Anggaran ${data.tahun} sudah pernah diinput sebelumnya sebesar Rp ${duplicate.jumlah.toLocaleString("id-ID")}. Pengisian dana hibah hanya diizinkan 1 kali per tahun anggaran per Madin.`
+      message: `Penerimaan Dana Hibah Tahun Anggaran ${data.tahun} untuk sumber dana ${duplicate.sumberDana} sudah pernah diinput sebesar Rp ${duplicate.jumlah.toLocaleString("id-ID")}. Pengisian hanya diizinkan 1 kali per tahun anggaran & sumber dana.`
     };
   }
 
@@ -891,7 +994,7 @@ export const deletePenerimaanDana = async (id: string, tahun?: string, madinId?:
 
   list = list.filter(p => {
     if (targetId && String(p.id).trim() === targetId) return false;
-    if (tahun && String(p.tahun).trim() === String(tahun).trim() && (p.madinId === targetMadinId || !p.madinId || targetMadinId === "madin-baiturrohman")) return false;
+    if (!targetId && tahun && String(p.tahun).trim() === String(tahun).trim() && (p.madinId === targetMadinId || !p.madinId || targetMadinId === "madin-baiturrohman")) return false;
     return true;
   });
 
@@ -915,7 +1018,11 @@ export const deletePenerimaanDana = async (id: string, tahun?: string, madinId?:
 
 // === MENU BELANJA & FORM KWITANSI ===
 
-export const getKwitansiList = (madinId?: string, tahun?: string): Kwitansi[] => {
+export const getKwitansiList = (
+  madinId?: string,
+  tahun?: string,
+  sumberDana?: string
+): Kwitansi[] => {
   const targetMadinId = madinId || getActiveMadinId();
   const raw = localStorage.getItem("kwitansi_list");
   if (!raw) return [];
@@ -924,6 +1031,9 @@ export const getKwitansiList = (madinId?: string, tahun?: string): Kwitansi[] =>
     list = list.filter(k => k.madinId === targetMadinId);
     if (tahun) {
       list = list.filter(k => k.tahun === tahun);
+    }
+    if (sumberDana && sumberDana.trim()) {
+      list = list.filter(k => matchesSumberDana(k.sumberDana, sumberDana));
     }
     return list.sort((a, b) => new Date(a.tanggal).getTime() - new Date(b.tanggal).getTime());
   } catch (e) {
@@ -1068,14 +1178,18 @@ export const getRabItemsWithBudget = (rab: RABData, kwitansiList: Kwitansi[]): R
 
 // === AUTO-POSTING BKP (BUKU KAS PEMBANTU - FORMAT 11) ===
 
-export const calculateBkpRows = (madinId: string, tahun: string): { 
+export const calculateBkpRows = (
+  madinId: string,
+  tahun: string,
+  sumberDana?: string
+): { 
   rows: BkpRow[]; 
   totalPenerimaan: number; 
   totalPengeluaran: number; 
   saldoAkhir: number;
 } => {
-  const penerimaan = getPenerimaanDana(madinId, tahun);
-  const kwitansiList = getKwitansiList(madinId, tahun);
+  const penerimaan = getPenerimaanDana(madinId, tahun, sumberDana);
+  const kwitansiList = getKwitansiList(madinId, tahun, sumberDana);
 
   // 1. Urutkan kwitansi berdasarkan tanggal secara ascending (dari tanggal kecil sampai besar)
   const sortedKwitansi = [...kwitansiList].sort((a, b) => {
@@ -1131,9 +1245,14 @@ export const calculateBkpRows = (madinId: string, tahun: string): {
 
 // === AUTO-POSTING BKU (BUKU KAS UMUM) ===
 
-export const calculateBkuMonth = (madinId: string, tahun: string, targetBulan: number): BkuBulanData => {
-  const penerimaan = getPenerimaanDana(madinId, tahun);
-  const kwitansiList = getKwitansiList(madinId, tahun);
+export const calculateBkuMonth = (
+  madinId: string,
+  tahun: string,
+  targetBulan: number,
+  sumberDana?: string
+): BkuBulanData => {
+  const penerimaan = getPenerimaanDana(madinId, tahun, sumberDana);
+  const kwitansiList = getKwitansiList(madinId, tahun, sumberDana);
 
   // Cari bulan pencairan dana:
   const penerimaanDate = penerimaan ? new Date(penerimaan.tanggal) : null;

@@ -21,16 +21,35 @@ import {
   FileText
 } from "lucide-react";
 import { RABData } from "../types";
+import { normalizeSumberDana } from "../services/db";
 
 interface ArsipRabViewProps {
   rabList: RABData[];
+  sumberDanaOptions?: string[];
   onNavigate: (tab: string, param?: any) => void;
-  onDeleteRab: (tahun: string) => Promise<boolean>;
-  onDuplicateRab: (sourceTahun: string, targetTahun: string) => Promise<boolean>;
+  onDeleteRab: (tahun: string, sumberDana?: string) => Promise<boolean>;
+  onDuplicateRab: (
+    sourceTahun: string,
+    sourceSumberDana: string,
+    targetTahun: string,
+    targetSumberDana: string
+  ) => Promise<boolean>;
 }
+
+const getSumberBadgeStyle = (sumberDana: string) => {
+  const norm = normalizeSumberDana(sumberDana);
+  if (norm.includes("BKK")) {
+    return "bg-indigo-50 text-indigo-800 border-indigo-200";
+  }
+  if (norm.includes("DAU")) {
+    return "bg-emerald-50 text-emerald-800 border-emerald-200";
+  }
+  return "bg-amber-50 text-amber-800 border-amber-200";
+};
 
 export default function ArsipRabView({ 
   rabList, 
+  sumberDanaOptions,
   onNavigate, 
   onDeleteRab,
   onDuplicateRab
@@ -40,20 +59,36 @@ export default function ArsipRabView({
   // Duplication Modal State
   const [showDuplicateModal, setShowDuplicateModal] = useState(false);
   const [sourceTahun, setSourceTahun] = useState("");
+  const [sourceSumberDana, setSourceSumberDana] = useState("");
   const [targetTahun, setTargetTahun] = useState("");
+  const [targetSumberDana, setTargetSumberDana] = useState("");
   const [duplicationError, setDuplicationError] = useState("");
   const [duplicating, setDuplicating] = useState(false);
 
   // Deletion Confirmation State
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [tahunToDelete, setTahunToDelete] = useState("");
+  const [rabToDelete, setRabToDelete] = useState<{ tahun: string; sumberDana: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Filter & Search Rabs
-  const filteredRabs = rabList.filter(rab => 
-    rab.tahun.includes(searchTerm) || 
-    rab.sumberDana.toLowerCase().includes(searchTerm.toLowerCase())
-  ).sort((a, b) => parseInt(b.tahun) - parseInt(a.tahun));
+  const availableSumberOptions = Array.from(
+    new Set([
+      ...(sumberDanaOptions && sumberDanaOptions.length > 0 ? sumberDanaOptions : ["DAU", "BKK"]),
+      ...rabList.map(r => r.sumberDana).filter(Boolean)
+    ])
+  );
+
+  // Filter & Search Rabs (sort tahun desc, sumberDana asc)
+  const filteredRabs = rabList
+    .filter(
+      rab =>
+        rab.tahun.includes(searchTerm) ||
+        rab.sumberDana.toLowerCase().includes(searchTerm.toLowerCase())
+    )
+    .sort((a, b) => {
+      const yearDiff = parseInt(b.tahun, 10) - parseInt(a.tahun, 10);
+      if (!isNaN(yearDiff) && yearDiff !== 0) return yearDiff;
+      return normalizeSumberDana(a.sumberDana).localeCompare(normalizeSumberDana(b.sumberDana));
+    });
 
   // Format IDR Helper
   const formatIDR = (num: number) => {
@@ -66,24 +101,51 @@ export default function ArsipRabView({
   };
 
   // Open Duplicate Dialog
-  const openDuplicateDialog = (tahun: string) => {
-    setSourceTahun(tahun);
-    setTargetTahun((parseInt(tahun) + 1).toString()); // Default to next year
+  const openDuplicateDialog = (rab: RABData) => {
+    setSourceTahun(rab.tahun);
+    setSourceSumberDana(rab.sumberDana);
+
+    // Jika di tahun yang sama masih ada sumber dana lain yang kosong, sarankan tahun sama + sumber dana berbeda
+    const unusedSameYear = availableSumberOptions.find(
+      opt =>
+        !rabList.some(
+          r => r.tahun === rab.tahun && normalizeSumberDana(r.sumberDana) === normalizeSumberDana(opt)
+        )
+    );
+    if (unusedSameYear) {
+      setTargetTahun(rab.tahun);
+      setTargetSumberDana(unusedSameYear);
+    } else {
+      setTargetTahun((parseInt(rab.tahun, 10) + 1).toString());
+      setTargetSumberDana(rab.sumberDana);
+    }
     setDuplicationError("");
     setShowDuplicateModal(true);
   };
 
   // Confirm Duplication
   const handleConfirmDuplicate = async () => {
-    const yearNum = parseInt(targetTahun);
+    const yearNum = parseInt(targetTahun, 10);
     if (!targetTahun || isNaN(yearNum) || yearNum < 2000 || yearNum > 2100) {
       setDuplicationError("Masukkan tahun anggaran yang valid (contoh: 2026).");
       return;
     }
 
-    // Check if target year already exists
-    if (rabList.some(r => r.tahun === targetTahun)) {
-      setDuplicationError(`RAB untuk Tahun Anggaran ${targetTahun} sudah ada. Silakan pilih tahun lain atau hapus yang sudah ada terlebih dahulu.`);
+    if (!targetSumberDana.trim()) {
+      setDuplicationError("Pilih sumber dana tujuan terlebih dahulu.");
+      return;
+    }
+
+    // Check duplicate by BOTH targetTahun AND targetSumberDana
+    const normTargetSumber = normalizeSumberDana(targetSumberDana);
+    if (
+      rabList.some(
+        r => r.tahun === targetTahun && normalizeSumberDana(r.sumberDana) === normTargetSumber
+      )
+    ) {
+      setDuplicationError(
+        `RAB untuk Tahun Anggaran ${targetTahun} dengan Sumber Dana ${targetSumberDana} sudah ada. Silakan pilih kombinasi tahun atau sumber dana lain.`
+      );
       return;
     }
 
@@ -91,11 +153,15 @@ export default function ArsipRabView({
     setDuplicationError("");
 
     try {
-      const success = await onDuplicateRab(sourceTahun, targetTahun);
+      const success = await onDuplicateRab(
+        sourceTahun,
+        sourceSumberDana,
+        targetTahun,
+        targetSumberDana
+      );
       if (success) {
         setShowDuplicateModal(false);
-        // Direct the user to the newly duplicated RAB editor
-        onNavigate("susun", { editTahun: targetTahun });
+        onNavigate("susun", { editTahun: targetTahun, editSumberDana: targetSumberDana });
       } else {
         setDuplicationError("Gagal menduplikat RAB. Silakan coba lagi.");
       }
@@ -107,22 +173,23 @@ export default function ArsipRabView({
   };
 
   // Open Delete Dialog
-  const openDeleteDialog = (tahun: string) => {
-    setTahunToDelete(tahun);
+  const openDeleteDialog = (rab: RABData) => {
+    setRabToDelete({ tahun: rab.tahun, sumberDana: rab.sumberDana });
     setShowDeleteModal(true);
   };
 
   // Confirm Deletion
   const handleConfirmDelete = async () => {
+    if (!rabToDelete) return;
     setDeleting(true);
     try {
-      const success = await onDeleteRab(tahunToDelete);
+      const success = await onDeleteRab(rabToDelete.tahun, rabToDelete.sumberDana);
       if (success) {
         setShowDeleteModal(false);
+        setRabToDelete(null);
       }
     } catch (err) {
       console.error(err);
-      alert("Gagal menghapus RAB.");
     } finally {
       setDeleting(false);
     }
@@ -138,7 +205,7 @@ export default function ArsipRabView({
             Arsip RAB BPPDGS
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Daftar lengkap Rencana Anggaran Biaya per tahun anggaran yang telah disusun.
+            Daftar lengkap Rencana Anggaran Biaya per tahun anggaran &amp; sumber dana (BKK, DAU, dll).
           </p>
         </div>
         <button
@@ -159,7 +226,7 @@ export default function ArsipRabView({
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Cari berdasarkan tahun anggaran atau sumber dana..."
+            placeholder="Cari berdasarkan tahun anggaran atau sumber dana (contoh: 2026, BKK, DAU)..."
             className="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none text-sm transition"
           />
         </div>
@@ -187,90 +254,117 @@ export default function ArsipRabView({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="archive-rabs-grid">
-          {filteredRabs.map((rab) => (
-            <div 
-              key={rab.tahun} 
-              className="bg-white rounded-xl border border-slate-200/70 p-5 shadow-xs hover:shadow-md transition flex flex-col justify-between space-y-4 group relative overflow-hidden"
-              id={`archive-card-${rab.tahun}`}
-            >
-              {/* Badge Year */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 bg-emerald-50 text-emerald-800 px-3 py-1 rounded-full border border-emerald-100">
-                  <Calendar className="w-4 h-4 text-emerald-600" />
-                  <span className="font-bold text-sm">TA {rab.tahun}</span>
+          {filteredRabs.map((rab) => {
+            const normSlug = normalizeSumberDana(rab.sumberDana).replace(/\s+/g, "-") || "UMUM";
+            const cardKey = rab.id || `${rab.tahun}-${normSlug}`;
+            const isBkk = normalizeSumberDana(rab.sumberDana).includes("BKK");
+            return (
+              <div 
+                key={cardKey} 
+                className="bg-white rounded-xl border border-slate-200/70 p-5 shadow-xs hover:shadow-md transition flex flex-col justify-between space-y-4 group relative overflow-hidden"
+                id={`archive-card-${rab.tahun}-${normSlug}`}
+              >
+                {/* Badge Year & Sumber Dana */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <div className="flex items-center gap-1.5 bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-full border border-emerald-100">
+                      <Calendar className="w-3.5 h-3.5 text-emerald-600" />
+                      <span className="font-bold text-xs">TA {rab.tahun}</span>
+                    </div>
+                    <span className={`px-2.5 py-1 rounded-full border text-xs font-extrabold ${getSumberBadgeStyle(rab.sumberDana)}`}>
+                      {rab.sumberDana}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-400 text-right shrink-0">
+                    {new Date(rab.updatedAt).toLocaleDateString("id-ID")}
+                  </div>
                 </div>
-                <div className="text-[11px] text-slate-400 text-right">
-                  Diperbarui: {new Date(rab.updatedAt).toLocaleDateString("id-ID")}
+
+                {/* Budget Details */}
+                <div className="space-y-1 py-1">
+                  <p className="text-xs text-slate-400 font-bold uppercase tracking-wider">Total Nilai Anggaran</p>
+                  <p className="text-xl font-extrabold text-slate-900 tracking-tight">{formatIDR(rab.totalAnggaran)}</p>
+                  <div className="flex items-center gap-1.5 pt-1.5">
+                    <span className="text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200/50">
+                      Sumber Dana: <strong className="text-slate-800">{rab.sumberDana}</strong>
+                    </span>
+                  </div>
                 </div>
-              </div>
 
-              {/* Budget Details */}
-              <div className="space-y-1 py-1">
-                <p className="text-xs text-slate-400 font-bold uppercase tracking-wider">Total Nilai Anggaran</p>
-                <p className="text-xl font-extrabold text-slate-900 tracking-tight">{formatIDR(rab.totalAnggaran)}</p>
-                <div className="flex items-center gap-1.5 pt-1.5">
-                  <span className="text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200/50">
-                    Sumber Dana: <strong className="text-slate-800">{rab.sumberDana}</strong>
-                  </span>
+                {/* Action Buttons */}
+                <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-100">
+                  <button
+                    onClick={() =>
+                      onNavigate("cetak", {
+                        previewTahun: rab.tahun,
+                        previewSumberDana: rab.sumberDana,
+                        docType: "rab"
+                      })
+                    }
+                    className="inline-flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-900 active:bg-slate-950 text-white font-bold text-xs py-2 rounded-lg transition shadow-xs cursor-pointer"
+                    title="Lihat Preview & Cetak Laporan RAB"
+                    id={`btn-archive-print-${rab.tahun}-${normSlug}`}
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    Cetak RAB
+                  </button>
+                  <button
+                    onClick={() =>
+                      onNavigate("cetak", {
+                        previewTahun: rab.tahun,
+                        previewSumberDana: rab.sumberDana,
+                        docType: "lpp"
+                      })
+                    }
+                    className="inline-flex items-center justify-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white font-bold text-xs py-2 rounded-lg transition shadow-xs cursor-pointer"
+                    title="Lihat & Cetak Dokumen Laporan Program Pelaksanaan (LPP)"
+                    id={`btn-archive-lpp-${rab.tahun}-${normSlug}`}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    Cetak LPP
+                  </button>
+                  <button
+                    onClick={() =>
+                      onNavigate("susun", {
+                        editTahun: rab.tahun,
+                        editSumberDana: rab.sumberDana
+                      })
+                    }
+                    className="inline-flex items-center justify-center gap-1.5 bg-white border border-slate-200 hover:bg-slate-50 active:bg-slate-100 text-slate-700 font-bold text-xs py-2 rounded-lg transition shadow-xs cursor-pointer"
+                    title="Edit Rincian Kegiatan"
+                    id={`btn-archive-edit-${rab.tahun}-${normSlug}`}
+                  >
+                    <Edit3 className="w-3.5 h-3.5 text-slate-500" />
+                    Edit RAB
+                  </button>
+                  <button
+                    onClick={() => openDuplicateDialog(rab)}
+                    className="inline-flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs py-2 rounded-lg transition cursor-pointer"
+                    title="Duplikat RAB untuk tahun atau sumber dana lain"
+                    id={`btn-archive-duplicate-${rab.tahun}-${normSlug}`}
+                  >
+                    <Copy className="w-3.5 h-3.5 text-slate-500" />
+                    Salin Acuan
+                  </button>
                 </div>
-              </div>
 
-              {/* Action Buttons */}
-              <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-100">
-                <button
-                  onClick={() => onNavigate("cetak", { previewTahun: rab.tahun, docType: "rab" })}
-                  className="inline-flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-900 active:bg-slate-950 text-white font-bold text-xs py-2 rounded-lg transition shadow-xs cursor-pointer"
-                  title="Lihat Preview & Cetak Laporan RAB"
-                  id={`btn-archive-print-${rab.tahun}`}
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  Cetak RAB
-                </button>
-                <button
-                  onClick={() => onNavigate("cetak", { previewTahun: rab.tahun, docType: "lpp" })}
-                  className="inline-flex items-center justify-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white font-bold text-xs py-2 rounded-lg transition shadow-xs cursor-pointer"
-                  title="Lihat & Cetak Dokumen Laporan Program Pelaksanaan (LPP)"
-                  id={`btn-archive-lpp-${rab.tahun}`}
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  Cetak LPP
-                </button>
-                <button
-                  onClick={() => onNavigate("susun", { editTahun: rab.tahun })}
-                  className="inline-flex items-center justify-center gap-1.5 bg-white border border-slate-200 hover:bg-slate-50 active:bg-slate-100 text-slate-700 font-bold text-xs py-2 rounded-lg transition shadow-xs cursor-pointer"
-                  title="Edit Rincian Kegiatan"
-                  id={`btn-archive-edit-${rab.tahun}`}
-                >
-                  <Edit3 className="w-3.5 h-3.5 text-slate-500" />
-                  Edit RAB
-                </button>
-                <button
-                  onClick={() => openDuplicateDialog(rab.tahun)}
-                  className="inline-flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs py-2 rounded-lg transition cursor-pointer"
-                  title="Duplikat RAB untuk tahun lain"
-                  id={`btn-archive-duplicate-${rab.tahun}`}
-                >
-                  <Copy className="w-3.5 h-3.5 text-slate-500" />
-                  Salin Acuan
-                </button>
-              </div>
+                <div className="pt-2">
+                  <button
+                    onClick={() => openDeleteDialog(rab)}
+                    className="w-full inline-flex items-center justify-center gap-1.5 text-rose-600 hover:text-rose-700 hover:bg-rose-50 text-[11px] font-semibold py-1.5 rounded-md transition cursor-pointer"
+                    title={`Hapus RAB TA ${rab.tahun} (${rab.sumberDana})`}
+                    id={`btn-archive-delete-${rab.tahun}-${normSlug}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                    Hapus Arsip TA {rab.tahun} ({rab.sumberDana})
+                  </button>
+                </div>
 
-              <div className="pt-2">
-                <button
-                  onClick={() => openDeleteDialog(rab.tahun)}
-                  className="w-full inline-flex items-center justify-center gap-1.5 text-rose-600 hover:text-rose-700 hover:bg-rose-50 text-[11px] font-semibold py-1.5 rounded-md transition cursor-pointer"
-                  title="Hapus RAB Tahun Ini"
-                  id={`btn-archive-delete-${rab.tahun}`}
-                >
-                  <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                  Hapus Arsip Tahun {rab.tahun}
-                </button>
+                {/* Decorative side accent */}
+                <div className={`absolute top-0 left-0 w-1 h-full ${isBkk ? "bg-indigo-600" : "bg-emerald-600"}`} />
               </div>
-
-              {/* Decorative side accent */}
-              <div className="absolute top-0 left-0 w-1 h-full bg-emerald-600" />
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -289,22 +383,42 @@ export default function ArsipRabView({
             </div>
             <div className="p-5 space-y-4">
               <p className="text-xs text-slate-600 leading-relaxed">
-                Anda akan menyalin seluruh struktur komponen beserta sub-item rincian dari <strong className="text-slate-900">RAB Tahun {sourceTahun}</strong> sebagai template/template awal untuk Tahun Anggaran baru.
+                Anda akan menyalin seluruh struktur komponen beserta sub-item rincian dari{" "}
+                <strong className="text-slate-900">
+                  RAB Tahun {sourceTahun} ({sourceSumberDana})
+                </strong>{" "}
+                sebagai template awal. Anda dapat menyalin ke tahun berbeda atau sumber dana berbeda di tahun yang sama.
               </p>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-600 uppercase tracking-wider block">
-                  Tahun Anggaran Baru
-                </label>
-                <input
-                  type="number"
-                  min="2000"
-                  max="2100"
-                  value={targetTahun}
-                  onChange={(e) => setTargetTahun(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:ring-1 focus:ring-emerald-500 outline-none text-sm"
-                  placeholder="Contoh: 2026"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-600 uppercase tracking-wider block">
+                    Tahun Tujuan
+                  </label>
+                  <input
+                    type="number"
+                    min="2000"
+                    max="2100"
+                    value={targetTahun}
+                    onChange={(e) => setTargetTahun(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:ring-1 focus:ring-emerald-500 outline-none text-sm"
+                    placeholder="Contoh: 2026"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-600 uppercase tracking-wider block">
+                    Sumber Dana Tujuan
+                  </label>
+                  <select
+                    value={targetSumberDana}
+                    onChange={(e) => setTargetSumberDana(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:ring-1 focus:ring-emerald-500 outline-none text-sm bg-white"
+                  >
+                    {availableSumberOptions.map(opt => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               {duplicationError && (
@@ -343,7 +457,7 @@ export default function ArsipRabView({
       )}
 
       {/* DELETE CONFIRM MODAL */}
-      {showDeleteModal && (
+      {showDeleteModal && rabToDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4" id="delete-rab-modal">
           <div className="bg-white rounded-xl shadow-lg border border-slate-200 max-w-sm w-full overflow-hidden animate-zoom-in">
             <div className="p-5 space-y-4 text-center">
@@ -351,16 +465,22 @@ export default function ArsipRabView({
                 <AlertTriangle className="w-6 h-6" />
               </div>
               <div className="space-y-1">
-                <h3 className="font-bold text-slate-800 text-base">Hapus RAB Tahun {tahunToDelete}?</h3>
+                <h3 className="font-bold text-slate-800 text-base">
+                  Hapus RAB TA {rabToDelete.tahun} ({rabToDelete.sumberDana})?
+                </h3>
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Tindakan ini permanen dan tidak dapat dibatalkan. Seluruh data rincian untuk Tahun Anggaran {tahunToDelete} akan dihapus secara permanen dari sistem.
+                  Tindakan ini permanen. Seluruh rincian RAB serta data pencairan dan kwitansi untuk{" "}
+                  <strong>TA {rabToDelete.tahun} sumber dana {rabToDelete.sumberDana}</strong> akan dihapus. RAB sumber dana lain pada tahun yang sama tetap aman.
                 </p>
               </div>
             </div>
             <div className="flex items-center justify-center gap-3 px-5 py-4 bg-slate-50 border-t border-slate-100">
               <button
                 type="button"
-                onClick={() => setShowDeleteModal(false)}
+                onClick={() => {
+                  setShowDeleteModal(false);
+                  setRabToDelete(null);
+                }}
                 className="bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs px-4 py-2 rounded-lg border border-slate-200 transition cursor-pointer"
               >
                 Batal

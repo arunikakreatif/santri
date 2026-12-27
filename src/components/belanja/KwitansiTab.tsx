@@ -197,7 +197,7 @@ export default function KwitansiTab({
   const openAddModal = () => {
     setEditingId(null);
     setFormError(null);
-    const initialSumber = profil.sumberDanaOptions?.[0] || "DAU";
+    const initialSumber = activeRab?.sumberDana || profil.sumberDanaOptions?.[0] || "DAU";
     setSumberDana(initialSumber);
     setTanggal(new Date().toISOString().split("T")[0]);
     setTelahTerimaDari(`Bendahara ${profil.namaLembaga}`);

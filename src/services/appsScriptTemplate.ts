@@ -300,15 +300,19 @@ function doPost(e) {
     
     if (action === 'save_rab') {
       var rab = postData.data;
-      var tahun = rab.tahun.toString();
+      var tahun = rab.tahun.toString().trim();
+      var sumberDana = (rab.sumberDana || '').toString().trim();
+      var normSumber = sumberDana.toUpperCase();
       
-      // 1. Simpan ke Daftar_RAB (Master JSON)
+      // 1. Simpan ke Daftar_RAB (Master JSON) - Unik per Tahun + Sumber Dana
       var sheetDaftar = ss.getSheetByName('Daftar_RAB');
       if (!sheetDaftar) sheetDaftar = ss.insertSheet('Daftar_RAB');
       var dataDaftar = sheetDaftar.getDataRange().getValues();
       var rowIdx = -1;
       for (var i = 1; i < dataDaftar.length; i++) {
-        if (dataDaftar[i][0].toString() === tahun) {
+        var rTahun = (dataDaftar[i][0] || '').toString().trim();
+        var rSumber = (dataDaftar[i][1] || '').toString().trim().toUpperCase();
+        if (rTahun === tahun && rSumber === normSumber) {
           rowIdx = i + 1; // 1-indexed
           break;
         }
@@ -316,7 +320,7 @@ function doPost(e) {
       
       var rowData = [
         tahun,
-        rab.sumberDana,
+        sumberDana,
         rab.totalAnggaran,
         JSON.stringify(rab)
       ];
@@ -331,15 +335,28 @@ function doPost(e) {
       var sheetRincian = ss.getSheetByName('Rincian_RAB');
       if (!sheetRincian) sheetRincian = ss.insertSheet('Rincian_RAB');
       var dataRincian = sheetRincian.getDataRange().getValues();
+
+      // Cek apakah ada RAB lain di tahun yang sama
+      var hasOtherSameYear = false;
+      for (var d = 1; d < dataDaftar.length; d++) {
+        var dTahun = (dataDaftar[d][0] || '').toString().trim();
+        var dSumber = (dataDaftar[d][1] || '').toString().trim().toUpperCase();
+        if (dTahun === tahun && dSumber !== normSumber) {
+          hasOtherSameYear = true;
+          break;
+        }
+      }
       
-      // Hapus rincian tahun yang sama terlebih dahulu agar tidak duplikat
+      // Hapus rincian tahun & sumber dana yang sama terlebih dahulu agar tidak duplikat
       for (var i = dataRincian.length - 1; i >= 1; i--) {
-        if (dataRincian[i][0].toString() === tahun) {
+        var rowTahun = (dataRincian[i][0] || '').toString().trim();
+        var rowSumber = (dataRincian[i][9] || '').toString().trim().toUpperCase();
+        if (rowTahun === tahun && (rowSumber === normSumber || (!rowSumber && !hasOtherSameYear))) {
           sheetRincian.deleteRow(i + 1);
         }
       }
       
-      // Masukkan rincian baris baru
+      // Masukkan rincian baris baru (kolom ke-10 = Sumber_Dana)
       rab.komponenList.forEach(function(komponen) {
         komponen.items.forEach(function(item) {
           sheetRincian.appendRow([
@@ -351,25 +368,32 @@ function doPost(e) {
             item.volume,
             item.satuanVolume,
             item.satuanHarga,
-            item.total
+            item.total,
+            sumberDana
           ]);
         });
       });
       
       SpreadsheetApp.flush();
-      return createResponse({ success: true, message: "RAB Tahun " + tahun + " berhasil disimpan." });
+      return createResponse({ success: true, message: "RAB Tahun " + tahun + " (" + sumberDana + ") berhasil disimpan." });
     }
     
     if (action === 'delete_rab') {
-      var tahun = postData.tahun.toString();
+      var tahun = postData.tahun.toString().trim();
+      var targetSumber = (postData.sumberDana || '').toString().trim().toUpperCase();
       
       // Hapus dari Daftar_RAB
       var sheetDaftar = ss.getSheetByName('Daftar_RAB');
+      var remainingSameYear = 0;
       if (sheetDaftar) {
         var dataDaftar = sheetDaftar.getDataRange().getValues();
         for (var i = dataDaftar.length - 1; i >= 1; i--) {
-          if (dataDaftar[i][0].toString() === tahun) {
+          var rTahun = (dataDaftar[i][0] || '').toString().trim();
+          var rSumber = (dataDaftar[i][1] || '').toString().trim().toUpperCase();
+          if (rTahun === tahun && (!targetSumber || rSumber === targetSumber)) {
             sheetDaftar.deleteRow(i + 1);
+          } else if (rTahun === tahun) {
+            remainingSameYear++;
           }
         }
       }
@@ -379,14 +403,16 @@ function doPost(e) {
       if (sheetRincian) {
         var dataRincian = sheetRincian.getDataRange().getValues();
         for (var i = dataRincian.length - 1; i >= 1; i--) {
-          if (dataRincian[i][0].toString() === tahun) {
+          var rowTahun = (dataRincian[i][0] || '').toString().trim();
+          var rowSumber = (dataRincian[i][9] || '').toString().trim().toUpperCase();
+          if (rowTahun === tahun && (!targetSumber || rowSumber === targetSumber || (!rowSumber && remainingSameYear === 0))) {
             sheetRincian.deleteRow(i + 1);
           }
         }
       }
       
       SpreadsheetApp.flush();
-      return createResponse({ success: true, message: "RAB Tahun " + tahun + " berhasil dihapus." });
+      return createResponse({ success: true, message: "RAB Tahun " + tahun + (targetSumber ? " (" + targetSumber + ")" : "") + " berhasil dihapus." });
     }
 
     if (action === 'save_penerimaan_dana') {
@@ -553,8 +579,10 @@ function initSheets(ss) {
     s3 = ss.insertSheet('Rincian_RAB');
   }
   if (s3.getLastRow() === 0) {
-    s3.appendRow(['Tahun', 'Komponen', 'Uraian', 'Jumlah', 'Satuan', 'Volume', 'Satuan_Volume', 'Harga_Satuan', 'Total_Harga']);
-    s3.getRange('A1:I1').setFontWeight('bold').setBackground('#fef3c7');
+    s3.appendRow(['Tahun', 'Komponen', 'Uraian', 'Jumlah', 'Satuan', 'Volume', 'Satuan_Volume', 'Harga_Satuan', 'Total_Harga', 'Sumber_Dana']);
+    s3.getRange('A1:J1').setFontWeight('bold').setBackground('#fef3c7');
+  } else if (!s3.getRange(1, 10).getValue()) {
+    s3.getRange(1, 10).setValue('Sumber_Dana').setFontWeight('bold').setBackground('#fef3c7');
   }
 
   // 4. Penerimaan_Dana (Dana Hibah Tahunan per Madin)
@@ -624,18 +652,19 @@ export const SHEET_STRUCTURE_DOC = [
   },
   {
     sheetName: "Daftar_RAB",
-    description: "Menyimpan rangkuman RAB per Tahun Anggaran dalam format JSON terstruktur.",
+    description: "Menyimpan rangkuman RAB per Tahun Anggaran & Sumber Dana (misal BKK dan DAU di tahun yang sama) dalam format JSON terstruktur.",
     columns: ["Tahun", "Sumber_Dana", "Total_Anggaran", "Data_RAB (Format JSON)"],
     example: [
-      { key: "2025", val: "DAU | Rp 17.285.000 | { ... seluruh data rincian ... }" }
+      { key: "2026", val: "DAU | Rp 17.285.000 | { ... seluruh data rincian ... }" },
+      { key: "2026", val: "BKK | Rp 15.000.000 | { ... seluruh data rincian ... }" }
     ]
   },
   {
     sheetName: "Rincian_RAB",
-    description: "Tabel rata (flat table) seluruh rincian RAB dari semua tahun, sangat praktis untuk dicetak langsung dari Google Sheets, disaring (Filter), atau dibuat laporan Pivot.",
-    columns: ["Tahun", "Komponen", "Uraian", "Jumlah", "Satuan", "Volume", "Satuan_Volume", "Harga_Satuan", "Total_Harga"],
+    description: "Tabel rata (flat table) seluruh rincian RAB dari semua tahun & sumber dana, sangat praktis untuk dicetak langsung dari Google Sheets, disaring (Filter), atau dibuat laporan Pivot.",
+    columns: ["Tahun", "Komponen", "Uraian", "Jumlah", "Satuan", "Volume", "Satuan_Volume", "Harga_Satuan", "Total_Harga", "Sumber_Dana"],
     example: [
-      { key: "2025", val: "Honor Ustadz/Ustadzah | Ustadz Kepala Madrasah | 1 | Orang | 12 | Bulan | 500000 | 6000000" }
+      { key: "2026", val: "Honor Ustadz/Ustadzah | Ustadz Kepala Madrasah | 1 | Orang | 12 | Bulan | 500000 | 6000000 | DAU" }
     ]
   },
   {

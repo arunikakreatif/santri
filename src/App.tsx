@@ -32,7 +32,9 @@ import {
   saveRab, 
   deleteRab, 
   isSheetsConnected,
-  setActiveMadinId
+  setActiveMadinId,
+  normalizeSumberDana,
+  generateId
 } from "./services/db";
 
 import DashboardView from "./components/DashboardView";
@@ -190,14 +192,20 @@ export default function App() {
   };
 
   // RAB Deletion Handler
-  const handleDeleteRab = async (tahun: string): Promise<boolean> => {
+  const handleDeleteRab = async (tahun: string, sumberDana?: string): Promise<boolean> => {
     try {
-      const ok = await deleteRab(tahun);
+      const ok = await deleteRab(tahun, undefined, sumberDana);
       if (ok) {
         const newList = await getRabList();
         setRabList(newList);
-        // If we deleted the year we were viewing or editing, reset parameters
-        if (navParam?.editTahun === tahun || navParam?.previewTahun === tahun) {
+        const normDel = normalizeSumberDana(sumberDana);
+        const matchEdit =
+          navParam?.editTahun === tahun &&
+          (!normDel || normalizeSumberDana(navParam?.editSumberDana) === normDel);
+        const matchPreview =
+          navParam?.previewTahun === tahun &&
+          (!normDel || normalizeSumberDana(navParam?.previewSumberDana) === normDel);
+        if (matchEdit || matchPreview) {
           setNavParam(null);
         }
         return true;
@@ -210,14 +218,24 @@ export default function App() {
   };
 
   // RAB Duplication Handler
-  const handleDuplicateRab = async (sourceTahun: string, targetTahun: string): Promise<boolean> => {
+  const handleDuplicateRab = async (
+    sourceTahun: string,
+    sourceSumberDana: string,
+    targetTahun: string,
+    targetSumberDana: string
+  ): Promise<boolean> => {
     try {
-      const sourceRab = rabList.find(r => r.tahun === sourceTahun);
+      const normSource = normalizeSumberDana(sourceSumberDana);
+      const sourceRab = rabList.find(
+        r => r.tahun === sourceTahun && (!normSource || normalizeSumberDana(r.sumberDana) === normSource)
+      );
       if (!sourceRab) return false;
 
       // Deep clone source RAB structure
       const duplicatedRab: RABData = JSON.parse(JSON.stringify(sourceRab));
+      duplicatedRab.id = `rab-${generateId()}`;
       duplicatedRab.tahun = targetTahun;
+      duplicatedRab.sumberDana = targetSumberDana.trim();
       duplicatedRab.createdAt = new Date().toISOString();
       duplicatedRab.updatedAt = new Date().toISOString();
 
@@ -262,6 +280,7 @@ export default function App() {
             profil={profil}
             rabList={rabList}
             initialTahun={navParam?.editTahun || null}
+            initialSumberDana={navParam?.editSumberDana || null}
             onSaveRab={handleSaveRab}
             onNavigate={handleNavigate}
           />
@@ -270,6 +289,7 @@ export default function App() {
         return (
           <ArsipRabView 
             rabList={rabList}
+            sumberDanaOptions={profil.sumberDanaOptions}
             onNavigate={handleNavigate}
             onDeleteRab={handleDeleteRab}
             onDuplicateRab={handleDuplicateRab}
@@ -293,13 +313,23 @@ export default function App() {
             isDeveloper={isDevMode || activeTenant?.kode === "ADMIN-MASTER"}
           />
         );
-      case "cetak":
+      case "cetak": {
         const targetTahun = navParam?.previewTahun || (rabList[0]?.tahun || "");
-        const matchedRab = rabList.find(r => r.tahun === targetTahun);
+        const targetSumber = navParam?.previewSumberDana
+          ? normalizeSumberDana(navParam.previewSumberDana)
+          : "";
+        const matchedRab =
+          (targetSumber
+            ? rabList.find(
+                r => r.tahun === targetTahun && normalizeSumberDana(r.sumberDana) === targetSumber
+              )
+            : null) || rabList.find(r => r.tahun === targetTahun);
         if (!matchedRab) {
           return (
             <div className="bg-white p-8 rounded-xl text-center border shadow-xs space-y-3">
-              <p className="text-sm text-slate-500 font-bold">RAB tahun anggaran {targetTahun} tidak ditemukan.</p>
+              <p className="text-sm text-slate-500 font-bold">
+                RAB tahun anggaran {targetTahun}{targetSumber ? ` (${targetSumber})` : ""} tidak ditemukan.
+              </p>
               <button 
                 onClick={() => handleNavigate("arsip")}
                 className="bg-brand-green hover:bg-brand-green-light text-white px-4 py-2 rounded-lg text-xs font-bold"
@@ -317,6 +347,7 @@ export default function App() {
             onBack={() => handleNavigate("arsip")}
           />
         );
+      }
       default:
         return <div className="p-8">Halaman Tidak Ditemukan.</div>;
     }
@@ -549,13 +580,27 @@ export default function App() {
           </div>
 
           {/* Universal Footer for all pages */}
-          <footer className="mt-3 pt-2.5 pb-0.5 border-t border-slate-200/80 flex items-center justify-center gap-2 text-[11px] text-slate-500 font-medium shrink-0 print:hidden">
-            <img 
-              src="https://res.cloudinary.com/maswardi/image/upload/v1789812095/Gemini_Generated_Image_u5xoh7u5xoh7u5xo_ltbsgz.jpg" 
-              alt="Logo Arunika Kreatif Media" 
-              className="h-4 w-auto object-contain rounded-xs shadow-2xs"
-            />
-            <span>&copy; 2026 Arunika Kreatif Media. All Rights Reserved</span>
+          <footer className="mt-3 pt-2.5 pb-0.5 border-t border-slate-200/80 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] text-slate-500 font-medium shrink-0 print:hidden">
+            <div className="flex items-center gap-1.5">
+              <img 
+                src="https://res.cloudinary.com/maswardi/image/upload/v1789812095/Gemini_Generated_Image_u5xoh7u5xoh7u5xo_ltbsgz.jpg" 
+                alt="Logo Arunika Kreatif Media" 
+                className="h-4 w-auto object-contain rounded-xs shadow-2xs"
+              />
+              <span>&copy; 2026 Arunika Kreatif Media. All Rights Reserved</span>
+            </div>
+            <span className="hidden sm:inline text-slate-300">•</span>
+            <div className="flex items-center gap-1">
+              <span>Contact :</span>
+              <a 
+                href="https://wa.me/6285150617732" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="hover:text-emerald-700 hover:underline transition-colors font-semibold"
+              >
+                085150617732
+              </a>
+            </div>
           </footer>
         </main>
 

@@ -190,8 +190,8 @@ export default function PenerimaanDanaTab({
               Penerimaan Dana Hibah Tahunan
             </h3>
             <p className="text-xs text-emerald-800 leading-relaxed max-w-2xl">
-              Menu ini diisi <strong>hanya 1 kali per tahun anggaran</strong> untuk madrasah diniyah aktif (<strong>{profil.namaLembaga}</strong>).
-              Dana yang diterima di sini secara otomatis dijadikan <strong>Saldo Awal baris pertama di Buku Kas Pembantu (BKP)</strong> dan <strong>Saldo Bulan Pertama di Buku Kas Umum (BKU)</strong>.
+              Menu ini diisi <strong>1 kali per tahun anggaran &amp; sumber dana</strong> untuk madrasah diniyah aktif (<strong>{profil.namaLembaga}</strong>).
+              Dana yang diterima secara otomatis dijadikan <strong>Saldo Awal baris pertama di Buku Kas Pembantu (BKP)</strong> dan <strong>Buku Kas Umum (BKU)</strong>.
             </p>
           </div>
         </div>
@@ -215,7 +215,7 @@ export default function PenerimaanDanaTab({
             </h4>
           </div>
           <span className="text-xs font-semibold text-slate-400">
-            Total {penerimaanList.length} Tahun Anggaran
+            Total {penerimaanList.length} Catatan Pencairan
           </span>
         </div>
 
@@ -358,7 +358,7 @@ export default function PenerimaanDanaTab({
                   required
                 />
                 <p className="text-[10px] text-slate-500">
-                  Hanya boleh ada 1 catatan penerimaan per tahun anggaran untuk madrasah ini.
+                  Hanya boleh ada 1 catatan penerimaan per kombinasi tahun anggaran &amp; sumber dana (contoh: DAU dan BKK boleh diinput terpisah di tahun yang sama).
                 </p>
               </div>
 

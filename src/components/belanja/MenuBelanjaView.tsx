@@ -27,7 +27,9 @@ import {
   getPenerimaanDanaList, 
   getKwitansiList, 
   calculateBkpRows,
-  getRabItemsWithBudget
+  getRabItemsWithBudget,
+  normalizeSumberDana,
+  matchesSumberDana
 } from "../../services/db";
 
 import PenerimaanDanaTab from "./PenerimaanDanaTab";
@@ -67,7 +69,46 @@ export default function MenuBelanjaView({
     availableYears[0] || new Date().getFullYear().toString()
   );
 
-  // Belanja Datasets for active Madin and Tahun
+  // RABs available for selected year
+  const rabsForYear = useMemo(() => {
+    return rabList
+      .filter(r => r.tahun === selectedTahun)
+      .sort((a, b) => normalizeSumberDana(a.sumberDana).localeCompare(normalizeSumberDana(b.sumberDana)));
+  }, [rabList, selectedTahun]);
+
+  // Selected Sumber Dana (when a year has multiple RABs like BKK & DAU)
+  const [selectedSumberDana, setSelectedSumberDana] = useState<string>("");
+
+  useEffect(() => {
+    if (rabsForYear.length === 0) {
+      setSelectedSumberDana("");
+      return;
+    }
+    const stillExists = rabsForYear.some(
+      r => normalizeSumberDana(r.sumberDana) === normalizeSumberDana(selectedSumberDana)
+    );
+    if (!stillExists) {
+      setSelectedSumberDana(rabsForYear[0].sumberDana);
+    }
+  }, [rabsForYear, selectedSumberDana]);
+
+  // Find active RAB matching selectedTahun and selectedSumberDana
+  const activeRab = useMemo(() => {
+    if (rabsForYear.length === 0) return null;
+    if (selectedSumberDana) {
+      const matched = rabsForYear.find(
+        r => normalizeSumberDana(r.sumberDana) === normalizeSumberDana(selectedSumberDana)
+      );
+      if (matched) return matched;
+    }
+    return rabsForYear[0];
+  }, [rabsForYear, selectedSumberDana]);
+
+  // Filter strictly by sumberDana only when multiple RABs exist in the same year
+  const effectiveSumberDana =
+    rabsForYear.length > 1 && activeRab ? activeRab.sumberDana : undefined;
+
+  // Belanja Datasets for active Madin, Tahun, and Sumber Dana (if multiple RABs in same year)
   const [penerimaanList, setPenerimaanList] = useState<PenerimaanDana[]>([]);
   const [kwitansiList, setKwitansiList] = useState<Kwitansi[]>([]);
   const [refreshKey, setRefreshKey] = useState<number>(0);
@@ -75,24 +116,19 @@ export default function MenuBelanjaView({
   // Load Belanja Data
   const loadBelanjaData = () => {
     const pList = getPenerimaanDanaList(profil.id);
-    const kList = getKwitansiList(profil.id, selectedTahun);
+    const kList = getKwitansiList(profil.id, selectedTahun, effectiveSumberDana);
     setPenerimaanList(pList);
     setKwitansiList(kList);
   };
 
   useEffect(() => {
     loadBelanjaData();
-  }, [profil.id, selectedTahun, refreshKey]);
+  }, [profil.id, selectedTahun, effectiveSumberDana, refreshKey]);
 
   // Refresh handler
   const handleRefresh = () => {
     setRefreshKey(prev => prev + 1);
   };
-
-  // Find RAB for selected year
-  const activeRab = useMemo(() => {
-    return rabList.find(r => r.tahun === selectedTahun) || null;
-  }, [rabList, selectedTahun]);
 
   // Derived Budgeting Items
   const rabItemsWithBudget: RABItemWithBudget[] = useMemo(() => {
@@ -102,13 +138,19 @@ export default function MenuBelanjaView({
 
   // BKP data
   const bkpData = useMemo(() => {
-    return calculateBkpRows(profil.id || "madin-baiturrohman", selectedTahun);
-  }, [profil.id, selectedTahun, refreshKey, kwitansiList, penerimaanList]);
+    return calculateBkpRows(profil.id || "madin-baiturrohman", selectedTahun, effectiveSumberDana);
+  }, [profil.id, selectedTahun, effectiveSumberDana, refreshKey, kwitansiList, penerimaanList]);
 
-  // Active penerimaan for selected year
+  // Active penerimaan for selected year (and sumberDana when multi-RAB)
   const currentYearPenerimaan = useMemo(() => {
-    return penerimaanList.find(p => p.tahun === selectedTahun) || null;
-  }, [penerimaanList, selectedTahun]);
+    return (
+      penerimaanList.find(p => {
+        if (p.tahun !== selectedTahun) return false;
+        if (effectiveSumberDana) return matchesSumberDana(p.sumberDana, effectiveSumberDana);
+        return true;
+      }) || null
+    );
+  }, [penerimaanList, selectedTahun, effectiveSumberDana]);
 
   // Sub-tabs list
   const subTabs = [
@@ -145,22 +187,43 @@ export default function MenuBelanjaView({
             </p>
           </div>
 
-          {/* Selector Tahun Anggaran */}
-          <div className="bg-white/10 backdrop-blur-md p-3.5 rounded-2xl border border-white/10 shrink-0 space-y-1.5">
+          {/* Selector Tahun Anggaran & Sumber Dana RAB */}
+          <div className="bg-white/10 backdrop-blur-md p-3.5 rounded-2xl border border-white/10 shrink-0 space-y-2">
             <span className="text-[10px] text-slate-300 font-bold uppercase tracking-wider block">
-              Tahun Anggaran Berjalan
+              Tahun Anggaran {rabsForYear.length > 1 ? "& Sumber Dana RAB" : "Berjalan"}
             </span>
-            <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-emerald-400" />
-              <select
-                value={selectedTahun}
-                onChange={(e) => setSelectedTahun(e.target.value)}
-                className="bg-slate-900 text-white font-bold text-sm px-3 py-1.5 rounded-xl border border-emerald-500/40 focus:outline-none focus:ring-2 focus:ring-emerald-400 cursor-pointer"
-              >
-                {availableYears.map(yr => (
-                  <option key={yr} value={yr}>TA {yr}</option>
-                ))}
-              </select>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-emerald-400" />
+                <select
+                  value={selectedTahun}
+                  onChange={(e) => setSelectedTahun(e.target.value)}
+                  className="bg-slate-900 text-white font-bold text-sm px-3 py-1.5 rounded-xl border border-emerald-500/40 focus:outline-none focus:ring-2 focus:ring-emerald-400 cursor-pointer"
+                >
+                  {availableYears.map(yr => (
+                    <option key={yr} value={yr}>TA {yr}</option>
+                  ))}
+                </select>
+              </div>
+              {rabsForYear.length > 1 && (
+                <select
+                  value={activeRab?.sumberDana || ""}
+                  onChange={(e) => setSelectedSumberDana(e.target.value)}
+                  className="bg-slate-900 text-amber-300 font-bold text-sm px-3 py-1.5 rounded-xl border border-amber-400/50 focus:outline-none focus:ring-2 focus:ring-amber-300 cursor-pointer"
+                  aria-label="Pilih Sumber Dana RAB"
+                >
+                  {rabsForYear.map(r => (
+                    <option key={r.id || `${r.tahun}-${r.sumberDana}`} value={r.sumberDana}>
+                      {r.sumberDana}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {rabsForYear.length === 1 && activeRab && (
+                <span className="bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 text-xs font-bold px-2.5 py-1.5 rounded-xl">
+                  {activeRab.sumberDana}
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -258,6 +321,7 @@ export default function MenuBelanjaView({
           <BkuTab
             profil={profil}
             tahun={selectedTahun}
+            sumberDana={effectiveSumberDana}
           />
         )}
 
@@ -266,7 +330,12 @@ export default function MenuBelanjaView({
             profil={profil}
             rab={activeRab}
             tahun={selectedTahun}
-            onNavigateToRab={() => onNavigate("susun", { editTahun: selectedTahun })}
+            onNavigateToRab={() =>
+              onNavigate("susun", {
+                editTahun: selectedTahun,
+                editSumberDana: activeRab?.sumberDana
+              })
+            }
           />
         )}
 

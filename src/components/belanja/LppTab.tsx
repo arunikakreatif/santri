@@ -75,8 +75,11 @@ export default function LppTab({
   tahun,
   onNavigateToRab
 }: LppTabProps) {
-  // Key penyimpanan catatan tambahan per lembaga dan tahun
-  const storageKey = `lpp_custom_${profil.id || "default"}_${tahun}`;
+  // Key penyimpanan catatan tambahan per lembaga, tahun, dan sumber dana
+  const sumberSlug = (rab?.sumberDana || "").trim().toUpperCase().replace(/\s+/g, "_");
+  const storageKey = sumberSlug
+    ? `lpp_custom_${profil.id || "default"}_${tahun}_${sumberSlug}`
+    : `lpp_custom_${profil.id || "default"}_${tahun}`;
 
   // State untuk periode bulan (default: "JANUARI S/D DESEMBER")
   const [bulanPeriod, setBulanPeriod] = useState<string>("JANUARI S/D DESEMBER");

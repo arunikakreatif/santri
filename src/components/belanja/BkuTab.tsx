@@ -21,6 +21,7 @@ import { calculateBkuMonth, formatAlamatKop, getTanggalPenutupanBuku } from "../
 interface BkuTabProps {
   profil: ProfilLembaga;
   tahun: string;
+  sumberDana?: string;
 }
 
 const NAMA_BULAN = [
@@ -28,14 +29,14 @@ const NAMA_BULAN = [
   "Juli", "Agustus", "September", "Oktober", "November", "Desember"
 ];
 
-export default function BkuTab({ profil, tahun }: BkuTabProps) {
+export default function BkuTab({ profil, tahun, sumberDana }: BkuTabProps) {
   const [selectedBulan, setSelectedBulan] = useState<number>(1);
   const printRef = useRef<HTMLDivElement>(null);
 
   // Calculate BKU for current selected month
   const bkuData: BkuBulanData = useMemo(() => {
-    return calculateBkuMonth(profil.id || "madin-baiturrohman", tahun, selectedBulan);
-  }, [profil.id, tahun, selectedBulan]);
+    return calculateBkuMonth(profil.id || "madin-baiturrohman", tahun, selectedBulan, sumberDana);
+  }, [profil.id, tahun, selectedBulan, sumberDana]);
 
   const formatTanggalIndo = (dateStr: string) => {
     try {

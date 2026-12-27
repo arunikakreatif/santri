@@ -276,8 +276,10 @@ export default function PortalLoginLembaga({
 
       {/* Footer Info */}
       <footer className="relative z-10 w-full py-4 text-center text-xs text-slate-400 border-t border-white/5 bg-black/20">
-        <p className="font-medium">
-          &copy; {new Date().getFullYear()} SANTRI &bull; BPPGDS Madrasah Diniyah Takmiliyah &bull; Arunika Kreatif Media
+        <p className="font-medium flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+          <span>&copy; {new Date().getFullYear()} SANTRI &bull; BPPGDS Madrasah Diniyah Takmiliyah &bull; Arunika Kreatif Media</span>
+          <span className="hidden sm:inline opacity-40">•</span>
+          <span>Contact : <a href="https://wa.me/6285150617732" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-400 hover:underline">085150617732</a></span>
         </p>
       </footer>
 
